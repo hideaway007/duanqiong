@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>断穹 · 东京</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141a24'/%3E%3Cpath d='M16 4l3 11 9-5-8 9 6 7-10-4-10 4 6-7-8-9 9 5z' fill='%23ffb36b'/%3E%3C/svg%3E">
+  <script type="module" crossorigin src="./assets/index-BGoAExJ7.js"></script>
+  <style>:root{--ink:#0b0f16;--paper:#f3efe8;--amber:#ffb36b;--ion:#ffcdb0;--red:#d8432b;--serif:"Songti SC", "STSong", "Hiragino Mincho ProN", "Noto Serif CJK SC", "SimSun", serif;--sans:"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;--num:"DIN Alternate", "Helvetica Neue", var(--sans)}*{box-sizing:border-box;margin:0}html,body{background:var(--ink);height:100%;color:var(--paper);font-family:var(--sans);-webkit-user-select:none;user-select:none;overflow:hidden}canvas{width:100vw;height:100vh;display:block;position:fixed;inset:0}#hud2d{pointer-events:none}.off{opacity:0!important;pointer-events:none!important}#hud{pointer-events:none;text-shadow:0 1px 8px #060910bf,0 0 2px #06091099;font-variant-numeric:tabular-nums;transition:opacity .35s;position:fixed;inset:0}#hud>*{transition:opacity .3s}#hud.ult>:not(#caption),#hud.calm>#arms,#hud.calm>#rank,#hud.calm>#score{opacity:0}#hud.calm>#flight{opacity:.55}#hud.clean>*{opacity:0!important}#place{position:absolute;top:34px;left:40px}#place b{font:700 30px/1.1 var(--serif);letter-spacing:.06em;display:block}#place span{opacity:.82;margin-top:5px;font-size:13px;display:block}#rank{color:var(--paper);align-items:center;gap:16px;display:flex;position:absolute;top:32px;right:40px}#rank .letter{font:700 58px/.9 var(--num);text-align:right;min-width:48px}#rank .meta{text-align:right;width:128px}#rank .rname{font:700 17px/1.2 var(--serif)}#rank .bar{background:#f3efe840;height:3px;margin:7px 0}#rank .bar i{transform-origin:100% 0;background:currentColor;height:100%;display:block}#rank .hits{font-size:13px}#rank .hits b{font:700 17px/1 var(--num)}#rank[data-r="3"],#rank[data-r="4"]{color:var(--amber)}#rank[data-r="5"],#rank[data-r="6"]{color:#ff7d55}#rank.pop .letter{animation:.32s cubic-bezier(.2,.9,.3,1) pop}@keyframes pop{0%{opacity:.4;transform:scale(1.7)}to{transform:none}}#score{text-align:right;position:absolute;top:118px;right:40px}#score b{font:700 22px/1 var(--num)}#score span{opacity:.8;margin-left:8px;font-size:13px}#flight{text-align:right;gap:28px;display:flex;position:absolute;bottom:34px;right:40px}#flight b{font:700 34px/1 var(--num);display:block}#flight span{opacity:.82;font-size:13px}#arms{gap:6px;display:flex;position:absolute;bottom:30px;left:50%;transform:translate(-50%)}#arms div{text-align:center;background:#0b0f1675;width:82px;padding:8px 0 9px;position:relative;overflow:hidden}#arms i{background:var(--ion);transform-origin:0 0;height:3px;position:absolute;bottom:0;left:0;right:0}#arms b{font:700 14px/1.25 var(--sans);display:block}#arms span{opacity:.8;font-size:12px}#arms .wait{opacity:.55}#arms .hot{color:var(--ink);text-shadow:none;background:#ffb36be6}#arms .hot i{background:var(--red)}#arms .hot span{opacity:1}#caption{opacity:0;position:absolute;bottom:45vh;left:7vw}#caption .cn{font:700 clamp(38px, 4.6vw, 68px)/1 var(--serif);letter-spacing:.12em}#caption .en{font:500 13px/1 var(--sans);letter-spacing:.22em;color:var(--ion);margin-top:12px}#caption.show{animation:1.5s both cap}@keyframes cap{0%{opacity:0;transform:translate(-26px)}10%{opacity:1;transform:none}72%{opacity:1}to{opacity:0;transform:translate(14px)}}#caption.big{top:18vh;bottom:auto;left:9vw}#caption.big .cn{writing-mode:vertical-rl;letter-spacing:.06em;font-size:24vh;font-weight:600}#caption.big.show{animation:2.2s both capb}@keyframes capb{0%{opacity:0;transform:scale(1.12)}14%{opacity:1;transform:none}78%{opacity:1}to{opacity:0}}#tip{opacity:0;white-space:nowrap;background:#0b0f16b8;padding:10px 16px;font-size:15px;position:absolute;bottom:128px;left:50%;transform:translate(-50%)}#tip.show{opacity:1}#tip kbd{color:var(--amber);font:inherit;margin-right:8px;font-weight:700}#bars i{pointer-events:none;background:#000;height:0;transition:height .4s cubic-bezier(.2,.8,.2,1);position:fixed;left:0;right:0}#bars i:first-child{top:0}#bars i:last-child{bottom:0}#bars.on i{height:11.5vh}#load{background:var(--ink);z-index:5;text-align:center;place-items:center;transition:opacity .7s;display:grid;position:fixed;inset:0}#load h1{font:700 84px/1 var(--serif);letter-spacing:.12em;margin-right:-.12em}#load p{opacity:.85;margin:22px 0 16px;font-size:15px}.track{background:#f3efe833;width:280px;height:3px}.track i{background:var(--amber);transform-origin:0 0;height:100%;transition:transform .25s;display:block;transform:scaleX(0)}.panel{background:linear-gradient(90deg,#080b12b8,#080b1200 46% 56%,#080b12d6 82%);grid-template-columns:minmax(320px,1fr) minmax(290px,330px);align-items:end;gap:40px;padding:7vh 6vw 9vh;transition:opacity .5s;display:grid;position:fixed;inset:0;overflow:auto}#pause{background:#080b129e}.panel h1{font:700 clamp(84px, min(13vw, 20vh), 190px)/.95 var(--serif);letter-spacing:.04em}.panel h2{font:700 54px/1 var(--serif);margin-bottom:24px}.panel h3{font:700 16px/1 var(--sans);margin:32px 0 13px}.panel .sub{font:700 22px/1 var(--serif);letter-spacing:.1em;color:var(--amber);margin:20px 0 22px}.panel .lede{margin-bottom:20px;font-size:16px;line-height:1.8}button{font:700 22px/1 var(--serif);letter-spacing:.2em;background:var(--red);color:var(--paper);cursor:pointer;border:0;padding:18px 44px 18px 50px;transition:background .15s}button:hover{background:#ee5a3f}button:disabled{opacity:.6;cursor:default}button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}.spots{flex-wrap:wrap;gap:8px;max-width:460px;display:flex}.spots button{font:600 15px/1 var(--sans);letter-spacing:0;background:#f3efe824;padding:12px 16px}.spots button:hover{background:#f3efe847}.mechs{grid-template-columns:repeat(3,176px);gap:8px;margin-bottom:26px;display:grid}.mechs button{text-align:left;font:500 13px/1.5 var(--sans);letter-spacing:0;background:#0b0f1694;border-bottom:3px solid #0000;padding:13px 14px 14px;position:relative}.mechs button:hover{background:#1c222ec7}.mechs button[aria-pressed=true]{border-bottom-color:var(--c);background:#0b0f16d6}.mechs b{font:700 21px/1.2 var(--serif);letter-spacing:.06em}.mechs span{color:var(--c);margin-left:8px;font-weight:600}.mechs small{opacity:.84;min-height:3em;margin-top:6px;font-size:13px;display:block}.mechs i{font:700 14px/1 var(--num);opacity:.6;position:absolute;top:14px;right:12px}#pause .mechs{margin-bottom:0}#pause{padding:4.5vh 6vw}#pause h2{margin-bottom:18px;font-size:42px}#pause h3{margin:22px 0 10px}#pause .keys{gap:7px 16px;font-size:14px}#pause .opts{gap:9px}.keys{grid-template-columns:auto 1fr;gap:10px 16px;font-size:15px;line-height:1.4;display:grid}.keys b{text-align:right;color:var(--amber);white-space:nowrap;font-weight:700}.keys small{opacity:.78;font-size:13px;display:block}.credit{opacity:.72;font-size:12px;position:absolute;bottom:3.2vh;left:6vw}.opts{gap:13px;max-width:380px;font-size:15px;display:grid}.opts label{grid-template-columns:92px 1fr 46px;align-items:center;gap:12px;display:grid}.opts input[type=range]{width:100%;accent-color:var(--amber)}.opts input[type=checkbox]{width:20px;height:20px;accent-color:var(--amber);justify-self:start}.opts output{text-align:right;opacity:.85}#fatal{text-align:center;background:var(--ink);z-index:9;place-items:center;padding:40px;font-size:18px;line-height:1.8;display:grid;position:fixed;inset:0}@media (max-width:860px){.panel{grid-template-columns:1fr;align-items:start}#arms div{width:58px}}@media (prefers-reduced-motion:reduce){#rank.pop .letter{animation:none}}
+</style>
+<style>
+#load{background:radial-gradient(ellipse at 50% 112%,#bb4f1f 0%,#401e20 23%,#10101a 54%,#070910 90%)}
+#load h1{color:#fff1d8;text-shadow:0 1px 34px #ef852966}
+#load p{font-variant-numeric:tabular-nums;letter-spacing:.05em}
+#load button{font-size:16px;padding:12px 20px;margin-bottom:16px}
+#load .track{overflow:hidden;position:relative}
+#load .track:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffedc48c,transparent);animation:scan 1.6s infinite linear}
+@keyframes scan{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#load .track:after{display:none}}
+</style></head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="hud2d"></canvas>
+<div id="hud" class="off">
+  <div id="place"><b></b><span></span></div>
+  <div id="rank"><div class="meta"><span class="rname"></span><div class="bar"><i></i></div><span class="hits"><b>0</b> 连破</span></div><div class="letter">D</div></div>
+  <div id="score"><b>0</b><span>破坏值</span></div>
+  <div id="arms"></div>
+  <div id="flight"><div><b class="spd">0</b><span>千米/时</span></div><div><b class="alt">0</b><span>高度 米</span></div></div>
+  <div id="caption"><div class="cn"></div><div class="en"></div></div>
+  <div id="tip"></div>
+</div>
+<div id="bars"><i></i><i></i></div>
+<div id="load"><div><h1>断穹</h1><p>正在载入东京</p><div class="track"><i></i></div></div></div>
+<div id="title" class="panel off">
+  <div class="tl"><h1>断穹</h1><p class="sub">东京 · 黄昏</p><p class="lede">夕阳落进东京湾之前，这座城市归你。<br>机体「<span id="mname"></span>」，准许使用全部远程武装。</p><div class="mechs" id="mechs"></div><button id="start">出击</button></div>
+  <div class="keys" id="keys"></div>
+  <p class="credit">地图数据：国土交通省 PLATEAU、国土地理院、© OpenStreetMap 贡献者。建筑外观与招牌为虚构。</p>
+</div>
+<div id="pause" class="panel off">
+  <div class="tl"><h2>暂停</h2><button id="resume">继续</button><h3>机体</h3><div class="mechs" id="mechs2"></div><h3>前往</h3><div class="spots" id="spots"></div><h3>设置</h3><div class="opts" id="opts"></div></div>
+  <div class="keys" id="keys2"></div>
+</div>
+<div id="fatal" class="off"></div>
+<script>(function boot(files) {
+  const text = document.querySelector('#load p');
+  const bar = document.querySelector('#load i');
+  const total = files.tokyo.size + files.xuan.size;
+  const tasks = {};
+  let loaded = 0, stage = 0, failed = false, pending = false;
+  function update() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      if (failed) return;
+      const ratio = loaded / total;
+      bar.style.transform = 'scaleX(' + (ratio * 0.65 + stage * 0.35) + ')';
+      text.textContent = loaded < total
+        ? '东京与机体  ·  ' + (loaded / 1e6).toFixed(1) + ' / ' + (total / 1e6).toFixed(1) + ' MB'
+        : stage < 0.03 ? '正在载入游戏' : stage < 0.86 ? '正在构建东京' : stage < 0.93 ? '正在装配机体' : stage < 1 ? '正在准备光影与特效' : '准备出击';
+    });
+  }
+  function fail() {
+    if (failed) return;
+    failed = true;
+    const retry = document.createElement('button');
+    retry.textContent = '重新加载';
+    retry.onclick = () => location.reload();
+    text.textContent = '连接中断，请重试';
+    text.after(retry);
+  }
+  async function download({ path, size }) {
+    const response = await fetch(path, { cache: 'force-cache' });
+    if (!response.ok) throw new Error('资源下载失败 ' + response.status);
+    const reader = response.body.getReader();
+    const data = new Uint8Array(size);
+    let offset = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      data.set(value, offset);
+      offset += value.length;
+      loaded += value.length;
+      update();
+    }
+    if (offset !== size) throw new Error('资源下载不完整');
+    return new Response(data);
+  }
+  window.dqBoot = {
+    async take(key) {
+      const response = await tasks[key];
+      delete tasks[key];
+      if (!response) throw new Error('资源下载失败，请刷新重试');
+      return response;
+    },
+    step(k) { stage = k; update(); }
+  };
+  const module = document.querySelector('script[type="module"][src]');
+  if (module) module.addEventListener('error', fail);
+  for (const [name, asset] of Object.entries(files)) {
+    tasks[name] = download(asset).catch(error => { console.error(error); fail(); return null; });
+  }
+  update();
+})({"tokyo":{"path":"./assets/tokyo-BPCPRZOf.bin","size":2444565},"xuan":{"path":"./assets/xuan-BSunvX1u.bin","size":4995571}})</script>
+</body>
+</html>
