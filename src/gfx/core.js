@@ -8,7 +8,7 @@ export const NL = 8, NC = 3;
 const arr = (n, F) => Array.from({ length: n }, () => new F());
 export const G = {
   time: { value: 0 }, noise: { value: null }, noise3: { value: null }, player: { value: new THREE.Vector3() },
-  horizon: { value: null }, dmg: { value: null }, dmgR: { value: new THREE.Vector4(1, 1, 0, 0) }, smoke: { value: null }, res: { value: new THREE.Vector2(1, 1) }, eng: { value: new THREE.Vector4(0, -999, 0, 0) },
+  horizon: { value: null }, dmg: { value: null }, dmgR: { value: new THREE.Vector4(1, 1, 0, 0) }, smoke: { value: null }, res: { value: new THREE.Vector2(1, 1) }, eng: { value: new THREE.Vector4(0, -999, 0, 0) }, engC: { value: new THREE.Vector3(1, 0.46, 0.42) },
   fxP: { value: arr(NL, THREE.Vector4) }, fxC: { value: arr(NL, THREE.Vector3) }, capA: { value: arr(NC, THREE.Vector4) }, capB: { value: arr(NC, THREE.Vector3) }, capC: { value: arr(NC, THREE.Vector3) },
 };
 export const f3 = (v) => `vec3(${v.x.toFixed(5)},${v.y.toFixed(5)},${v.z.toFixed(5)})`;

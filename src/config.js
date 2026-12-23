@@ -17,7 +17,7 @@ export const FLY = {
 
 export const LIMITS = { cells: 90000, slots: 1024, groups: 256, debris: 3200, smoke: 2600, sparks: 9000, trails: 110, missiles: 80 };
 
-export const settings = { sensitivity: 1, invertY: false, shake: 1, flash: 1, master: 0.8, music: 0.6, quality: 'auto' };
+export const settings = { sensitivity: 1, invertY: false, shake: 1, flash: 1, master: 0.8, music: 0.6, quality: 'auto', mech: 0 };
 
 export function loadSettings() {
   if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) Object.assign(settings, { shake: 0.3, flash: 0.2 });

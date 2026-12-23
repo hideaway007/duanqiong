@@ -7,7 +7,7 @@ import { Debris } from './debris.js';
 import { rand, clamp, TAU } from '../util.js';
 
 const DUST = [0.44, 0.36, 0.30], SOOT = [0.045, 0.042, 0.040], FIRE = [0.085, 0.072, 0.062], SPRAY = [0.84, 0.82, 0.84], VAPOR = [0.92, 0.82, 0.84];
-const _v = new THREE.Vector3(), ORANGE = [1, 0.50, 0.19];
+const _v = new THREE.Vector3(), ORANGE = [1, 0.50, 0.19], BARC = [[2.9, 0.46, 0.16], [3.4, 1.9, 0.6]];
 
 export class FX {
   constructor(scene, fxScene, books) {
@@ -63,7 +63,7 @@ export class FX {
   burst(p, n, speed, c, dir = null, spread = 1, w = 0.14, life = 0.7) { for (let i = 0; i < n; i++) { _v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(spread); if (dir) _v.add(dir).normalize(); const v = speed * rand(0.3, 1.1); this.sparks.add(p.x, p.y, p.z, _v.x * v, _v.y * v, _v.z * v, rand(0.4, 1) * life, w * rand(0.5, 1.2), 0.04, 1.8, 22, c[0], c[1], c[2]); } }
 
   // 横向闪断光条：变形和瞬移时像信号错位
-  bars(p, n, w, life) { for (let i = 0; i < n; i++) { const g = Math.random() < 0.4; this.sparks.add(p.x + rand(-1, 1) * w * 0.35, p.y + rand(-9, 9), p.z + rand(-1, 1) * w * 0.35, 0, 0, 0, life * rand(0.4, 1.1), rand(0.03, 0.13), w * rand(0.5, 1.3), 1, 0, g ? 3.4 : 2.9, g ? 1.9 : 0.46, g ? 0.6 : 0.16, 3); } }
+  bars(p, n, w, life) { for (let i = 0; i < n; i++) { const g = Math.random() < 0.4; this.sparks.add(p.x + rand(-1, 1) * w * 0.35, p.y + rand(-9, 9), p.z + rand(-1, 1) * w * 0.35, 0, 0, 0, life * rand(0.4, 1.1), rand(0.03, 0.13), w * rand(0.5, 1.3), 1, 0, ...(this.barC || BARC)[g ? 1 : 0], 3); } }
   // 放射光线
   ray(p, dir, spread, len, w, c, life) { _v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(spread).add(dir).normalize(); const v = len / 0.05; this.sparks.add(p.x + _v.x * len * 0.5, p.y + _v.y * len * 0.5, p.z + _v.z * len * 0.5, _v.x * v * 0.02, _v.y * v * 0.02, _v.z * v * 0.02, life, w, 50 * len / v, 0.001, 0, c[0], c[1], c[2]); }
 

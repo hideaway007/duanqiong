@@ -6,5 +6,5 @@ export default defineConfig({
   assetsInclude: ['**/*.bin'],
   plugins: [viteSingleFile()],
   build: { target: 'es2022', chunkSizeWarningLimit: 12000 },
-  server: { watch: { ignored: ['**/mapdata/**', '**/第一版备份/**', '**/shots/**'] } },
+  server: { watch: { ignored: ['**/mapdata/**', '**/*备份/**', '**/参考/**', '**/shots/**'] } },
 });

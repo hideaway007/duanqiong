@@ -2,31 +2,33 @@
 import * as THREE from 'three';
 import { FLY, SEA_Y, EDGE, CEILING } from '../config.js';
 import { clamp, damp, lerp, smooth, wrapPi, rand, DEG } from '../util.js';
-import { createMech, WING_L } from './model.js';
-import { Poser, POSES } from './pose.js';
+import { assemble, WINGS } from './kit.js';
+import { XUAN } from './xuan.js';
+import { LIU } from './liu.js';
+import { BAI } from './bai.js';
+import { Poser } from './pose.js';
 import { Flames } from '../fx/light.js';
 import { G } from '../gfx/core.js';
 
 const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _q2 = new THREE.Quaternion(), ZERO = new THREE.Vector3();
 
 // 喷口：[关节, 局部位置, 喷射方向欧拉角(度), 粗细, 组]
-const NOZ = [];
-for (const s of [1, -1]) {
-  NOZ.push(['pack', [s * 0.54, -1.42, -0.70], [24, 0, 7 * s], 0.62, 'main'], [s > 0 ? 'knL' : 'knR', [0, -2.66, -0.88], [26, 0, 0], 0.36, 'leg'], [s > 0 ? 'anL' : 'anR', [s * 0.03, -1.15, -0.75], [-28, 0, 0], 0.26, 'side']);
-  NOZ.push([s > 0 ? 'padL' : 'padR', [s * 0.7, 0.05, 0.85], [-90, 0, 0], 0.34, 'front'], [s > 0 ? 'padL' : 'padR', [s * 0.7, 0.05, -0.85], [90, 0, 0], 0.34, 'back']);
-  WING_L.forEach((L, i) => NOZ.push(['w' + (i + 1) + (s > 0 ? 'L' : 'R'), [s * 0.30, -L * 0.30, -0.12], [62, 0, 0], 0.26, 'wing']));
-  NOZ.push([s > 0 ? 'thL' : 'thR', [s * 0.13, -4.25, 0.1], [0, 0, 0], 0.78, 'jet']);
-}
-NOZ.push(['pack', [0, -0.9, -0.95], [16, 0, 0], 0.95, 'jet']);
+const ZM = new THREE.Matrix4().makeScale(0, 0, 0);
+// 可以选择的机体，顺序就是按键 1、2、3
+export const MECHS = [XUAN, LIU, BAI];
 
 export class Player {
   constructor(scene, fxScene, fx, city) {
-    this.fx = fx; this.city = city; this.mech = createMech(scene); this.poser = new Poser(this.mech.allBones); this.flames = new Flames(fxScene, NOZ.length);
+    this.fx = fx; this.city = city; this.mechs = MECHS.map((d) => { const m = assemble(scene, d); m.poser = new Poser(m.allBones, d.poses); m.show(false); return m; }); this.flames = new Flames(fxScene, Math.max(...MECHS.map((d) => d.noz.length)));
     this.pos = new THREE.Vector3(0, 60, 0); this.vel = new THREE.Vector3(); this.yaw = 0.5; this.grounded = false; this.boostK = 0; this.boosting = false; this.dashT = 0; this.bank = 0; this.lean = 0; this.roll = 0; this.spin = 0;
     this.phase = 0; this.jumpT = 0; this.landT = 0; this.air = 1; this.bob = 0; this.thrust = 0; this.brakeT = 0; this.moveL = new THREE.Vector3(); this.throttle = { main: 0, leg: 0, side: 0, front: 0, back: 0, wing: 0, jet: 0, core: 0 }; this.jetK = 0; this.wk = 0; this.twirl = 0; this.glt = 0; this.lit = 0;
     this.action = null; this.stiff = 90; this.locked = false; this.offs = { gun: 0, rifle: 0 }; this.boostT = 0; this.cruise = FLY.boost; this.hot = 0; this.aimDir = new THREE.Vector3(0, 0, 1); this.smashCool = 0; this.wingHide = 0; this.squash = 0;
-    this.tips = ['w1L', 'w2L', 'w3L', 'w1R', 'w2R', 'w3R'].map((n, i) => ({ n, L: WING_L[i % 3], s: i < 3 ? 1 : -1, tr: null }));
+    this.tips = WINGS.map((n, i) => ({ n, L: 1, s: i < 3 ? 1 : -1, tr: null })); this.mi = -1; this.setMech(0);
     this.onSmash = null; this.audio = null; this.cam = null;
+  }
+  // 换机体：骨架、姿态、喷口、配色一起换，位置和速度保持不变
+  setMech(i) {
+    if (i === this.mi) return; this.mech?.show(false); this.mi = i; const m = this.mech = this.mechs[i], d = this.def = m.def; m.show(true); this.poser = m.poser; this.poser.begin(); this.poser.add(d.poses[this.grounded ? 'stand' : 'hover'], 1); this.poser.snap(); this.tips.forEach((t, k) => { t.L = d.wingL[k % 3]; if (t.tr) { this.fx.trails.end(t.tr); t.tr = null; } }); this.jetK = 0; this.wk = 0; this.offs.gun = this.offs.rifle = 0; this.wingHide = 0; this.gunOn = false; this.flames.tint(d.flame); G.engC.value.set(...d.eng); this.fx.barC = d.dash.bars;
   }
   boneWorld(n, x, y, z, o) { return o.set(x, y, z).applyMatrix4(this.mech.bones[n].matrixWorld); }
   center(o = new THREE.Vector3()) { return o.set(this.pos.x, this.pos.y + 11, this.pos.z); }
@@ -54,11 +56,11 @@ export class Player {
         const d = this.dashDir = new THREE.Vector3();
         if (moving || iy) { d.copy(mv); if (iz > 0 && !this.grounded) d.y = Math.sin(rig.pitch) * iz; d.y += iy * 0.9; d.normalize(); } else rig.forward(d);
         if (this.grounded && d.y < 0.1) d.y = 0;
-        this.vel.addScaledVector(d, FLY.dash * 0.55); rig.fovKick += 13; rig.shake(0.22); this.dashFx(d); if (this.jetK < 0.4) this.twirl = 1; this.glt = 1;
+        this.vel.addScaledVector(d, FLY.dash * 0.55); rig.fovKick += 13; rig.shake(0.22); this.dashFx(d); if (this.def.fold && this.jetK < 0.4) this.twirl = 1; this.glt = 1;
       }
       // 持续推进一段时间后突破音障，进入高速巡航，方便横穿整个东京
       if (want) { this.boostT += dt; if (this.boostT > FLY.sonicAfter) { this.cruise = Math.min(FLY.sonic, this.cruise + FLY.sonicAccel * dt); if (!this.sonic && this.vel.length() > 335) this.boom(rig); } } else { this.boostT = 0; this.cruise = damp(this.cruise, FLY.boost, 4, dt); } if (this.sonic && this.vel.length() < 300) this.sonic = false;
-      if (!want) { if (this.boosting && this.vel.length() > 130) { this.brakeT = 0.42; this.glt = 0.8; this.twirl = -0.5; const c = this.center(new THREE.Vector3()); this.fx.bars(c, 9, 8, 0.24); this.fx.sparks.glow(c, 15, [5, 2.2, 2.6], 0.14); } this.boosting = false; }
+      if (!want) { if (this.boosting && this.vel.length() > 130) { this.brakeT = 0.42; const c = this.center(new THREE.Vector3()); if (this.def.fold) { this.glt = 0.8; this.twirl = -0.5; this.fx.bars(c, 9, 8, 0.24); } this.fx.sparks.glow(c, 15, this.def.dash.b, 0.14); } this.boosting = false; }
       this.dashT = Math.max(0, this.dashT - dt);
       const tgt = _w.set(0, 0, 0); let acc;
       if (this.boosting) {
@@ -123,7 +125,7 @@ export class Player {
     if (p.y > CEILING) { p.y = damp(p.y, CEILING, 3, dt); if (this.vel.y > 0) this.vel.y *= 0.9; } if (!Number.isFinite(p.x + p.y + p.z)) { p.set(0, 200, 0); this.vel.set(0, 0, 0); }
   }
   // 变形爆闪：白粉色光爆、横向闪断光条、径向冲击
-  dashFx(d) { const c = this.center(new THREE.Vector3()), k = d.clone().negate(); this.fx.sparks.glow(c, 17, [0.9, 0.34, 0.12], 0.2); this.fx.sparks.glow(c, 7, [5, 3.6, 2.2], 0.13); this.fx.sparks.star(c, 34, [2.8, 1.25, 0.5], 0.26); for (let i = 0; i < 5; i++) this.fx.ray(c, k, 0.55, rand(60, 150), rand(1.2, 3.4), [2.4, 0.66, 0.18], rand(0.16, 0.34)); this.fx.bars(c, 24, 8, 0.34); this.fx.burst(c, 26, 170, [10, 4.4, 1.4], k, 0.5, 0.10, 0.5); this.fx.vapor(c, d, 15, 12, 0.3); this.fx.warp.shock(c, 5, 74, 0.42, 0.034); this.fx.light(c, [1, 0.55, 0.75], 4, 0.34, 150); this.audio?.play('dash', this.pos); this.onMorph?.(); const h = this.pos.y - (this.floor ?? 0); if (h < 26) { if (this.overSea) { this.fx.splash(_w.set(this.pos.x, 0, this.pos.z).clone(), 20); this.fx.ocean?.poke(this.pos.x, this.pos.z, this.pos.x, this.pos.z, 13, -3.2, 1); } else if (h < 14) this.fx.ring(_w.set(this.pos.x, this.floor, this.pos.z), 14, 14, 3.2); } }
+  dashFx(d) { const c = this.center(new THREE.Vector3()), k = d.clone().negate(), D = this.def.dash, m = (v, q) => v.map((x) => x * q); this.fx.sparks.glow(c, 17, D.a, 0.2); this.fx.sparks.glow(c, 7, D.b, 0.13); this.fx.sparks.star(c, 34, D.c, 0.26); for (let i = 0; i < 5; i++) this.fx.ray(c, k, 0.55, rand(60, 150), rand(1.2, 3.4), m(D.c, 0.85), rand(0.16, 0.34)); this.fx.bars(c, 24, 8, 0.34); this.fx.burst(c, 26, 170, m(D.c, 3.6), k, 0.5, 0.10, 0.5); this.fx.vapor(c, d, 15, 12, 0.3); this.fx.warp.shock(c, 5, 74, 0.42, 0.034); this.fx.light(c, this.def.eng, 4, 0.34, 150); this.audio?.play('dash', this.pos); this.onMorph?.(); const h = this.pos.y - (this.floor ?? 0); if (h < 26) { if (this.overSea) { this.fx.splash(_w.set(this.pos.x, 0, this.pos.z).clone(), 20); this.fx.ocean?.poke(this.pos.x, this.pos.z, this.pos.x, this.pos.z, 13, -3.2, 1); } else if (h < 14) this.fx.ring(_w.set(this.pos.x, this.floor, this.pos.z), 14, 14, 3.2); } }
   // 突破音障：锥形水汽、冲击波，低空飞过时沿途震碎玻璃
   boom(rig) { this.sonic = true; const c = this.center(new THREE.Vector3()), d = this.vel.clone().normalize(); this.fx.vapor(c, d, 34, 30, 0.55); this.fx.vapor(c.clone().addScaledVector(d, -14), d, 24, 22, 0.4); this.fx.warp.shock(c, 8, 170, 0.8, 0.05); rig.shake(0.5); rig.fovKick += 12; this.audio?.play('sonic', this.pos); }
 
@@ -145,13 +147,13 @@ export class Player {
     this.lean = damp(this.lean, lean, a ? 16 : 7.5, dt); this.roll = damp(this.roll, roll, 7, dt); this.bank = clamp(this.roll / 45, -1, 1);
 
     // 折叠成飞行形态；一旦要用手臂开火就立刻展开上身
-    const wj = this.boosting && !(a?.pose && (a.w ?? 1) > 0.3) ? 1 : 0; this.jetK = damp(this.jetK, wj, wj ? 11 : 9, dt); const jk = this.jetK; this.twirl *= Math.exp(-dt * 6.5); this.glt = Math.max(0, this.glt - dt * 4.2); this.lit = Math.max(0, this.lit - dt * 9);
+    const wj = this.def.fold && this.boosting && !(a?.pose && (a.w ?? 1) > 0.3) ? 1 : 0; this.jetK = damp(this.jetK, wj, wj ? 11 : 9, dt); const jk = this.jetK; this.twirl *= Math.exp(-dt * 6.5); this.glt = Math.max(0, this.glt - dt * 4.2); this.lit = Math.max(0, this.lit - dt * 9);
     // ---- 基础姿态混合 ----
-    P.begin(); this.bob += dt;
+    const PZ = this.def.poses; P.begin(); this.bob += dt;
     const g = 1 - this.air, up = clamp(v.y / 55, 0, 1), dn = clamp(-v.y / 60, 0, 1), fly = smooth(12, 60, hs);
     if (g > 0.01) {
       const run = smooth(3, 24, hs) * (1 - bk), cr = this.jumpT > 0 ? 0.85 : smooth(0, 0.32, this.landT) * (this.landK || 1), st = g * (1 - cr);
-      P.add(POSES.crouch, g * cr); P.add(POSES.stand, st * (1 - bk)); P.add(POSES.boost, st * bk * (1 - jk)); P.add(POSES.jet, st * bk * jk);
+      P.add(PZ.crouch, g * cr); P.add(PZ.stand, st * (1 - bk)); P.add(PZ.boost, st * bk * (1 - jk)); P.add(PZ.jet, st * bk * jk);
       if (run > 0.01) {
         this.phase += dt * (3.2 + hs * 0.115); const ph = this.phase, S = Math.sin(ph), k = run * st;
         for (const [q, sg] of [['L', 1], ['R', -1]]) {
@@ -163,7 +165,7 @@ export class Player {
     }
     if (this.air > 0.01) {
       const A = this.air, B = A * bk * (1 - brake), K = A * brake, rest = A - B - K, U = rest * up * (1 - fly * 0.6), D = rest * dn * (1 - fly * 0.4), F = Math.max(0, rest - U - D) * fly, H = Math.max(0, rest - U - D - F);
-      P.add(POSES.boost, B * (1 - jk)); P.add(POSES.jet, B * jk); P.add(POSES.brake, K); P.add(POSES.rise, U); P.add(POSES.sink, D); P.add(POSES.fly, F); P.add(POSES.hover, H);
+      P.add(PZ.boost, B * (1 - jk)); P.add(PZ.jet, B * jk); P.add(PZ.brake, K); P.add(PZ.rise, U); P.add(PZ.sink, D); P.add(PZ.fly, F); P.add(PZ.hover, H);
       // 悬停的呼吸感：喷口修正、肢体漂浮
       const t = this.bob, h = H + F * 0.4; P.nudge('thL', Math.sin(t * 1.3) * 5 * h, 0, 0); P.nudge('knL', Math.sin(t * 1.1 + 1) * 7 * h, 0, 0); P.nudge('thR', Math.sin(t * 1.2 + 2) * 4 * h, 0, 0); P.nudge('knR', Math.sin(t * 1.4) * 6 * h, 0, 0); P.nudge('shL', Math.sin(t * 1.5) * 4 * h, 0, Math.sin(t * 0.9) * 3 * h); P.nudge('shR', Math.sin(t * 1.4 + 1) * 4 * h, 0, -Math.sin(t * 0.8) * 3 * h);
       for (const [n, o] of [['w1', 0], ['w2', 0.6], ['w3', 1.2]]) { const w = Math.sin(t * 1.7 + o) * 5 * h + Math.sin(t * 38 + o * 3) * 1.1 * bk; P.nudge(n + 'L', 0, 0, w); P.nudge(n + 'R', 0, 0, -w); }
@@ -179,20 +181,20 @@ export class Player {
     root.position.copy(this.pos); root.rotation.set(0, this.yaw, 0);
     B.body.position.set(0, 10 + (1 - g) * Math.sin(this.bob * 1.25) * 0.8 * (1 - bk), 0); B.body.rotation.set(this.lean * DEG, this.spin + this.twirl * Math.PI * 2, this.roll * DEG);
     const go = this.offs; go.gun = damp(go.gun, a?.gun ? 1 : 0, a?.gun ? 16 : 7, dt); const GR = B.gun.userData.rest, BR = B.gunB.userData.rest;
-    B.gun.position.set(GR.x, GR.y + 1.3 * go.gun, GR.z + 1.7 * go.gun); B.gunB.position.set(BR.x, BR.y, BR.z - 5.4 * (1 - go.gun) - (a?.recoil ?? 0)); B.gun.scale.setScalar(go.gun < 0.03 ? 0.001 : smooth(0, 0.35, go.gun)); if (a?.gun && !this.gunOn) { this.gunOn = true; this.glt = Math.max(this.glt, 0.5); this.fx.bars(this.center(_s).clone(), 6, 7, 0.2); } else if (!a?.gun) this.gunOn = false;
-    go.rifle = damp(go.rifle, a?.rifle ? 1 : 0, a?.rifle ? 20 : 8, dt); { // 扇翼一直背在身后，wk 表示完全打开的程度
-      const want = a?.wings || this.boosting ? 1 : 0; this.wk = damp(this.wk, want, want ? 15 : 9, dt); const v = this.wingHide ? 0.001 : 1; for (const t of this.tips) B[t.n].scale.setScalar(v); }
+    const GO = this.def.gun; B.gun.position.set(GR.x + GO[0] * go.gun, GR.y + GO[1] * go.gun, GR.z + GO[2] * go.gun); B.gunB.position.set(BR.x, BR.y, BR.z - GO[3] * (1 - go.gun) - (a?.recoil ?? 0)); if (this.def.gunHide) B.gun.scale.setScalar(go.gun < 0.03 ? 0.001 : smooth(0, 0.35, go.gun)); if (a?.gun && !this.gunOn && this.def.gunHide) { this.gunOn = true; this.glt = Math.max(this.glt, 0.5); this.fx.bars(this.center(_s).clone(), 6, 7, 0.2); } else if (!a?.gun) this.gunOn = false;
+    go.rifle = damp(go.rifle, a?.rifle ? 1 : 0, a?.rifle ? 20 : 8, dt); { // wk 表示翼刃完全打开的程度；有的机体平时不显现，出招和变形时才具现
+      const want = a?.wings || this.boosting ? 1 : 0; const sum = this.def.wings === 'summon'; if (sum && want && this.wk < 0.05) { this.fx.bars(this.center(_s).clone(), 10, 9, 0.26); this.glt = Math.max(this.glt, 0.35); } this.wk = damp(this.wk, want, want ? 15 : 9, dt); const v = this.wingHide || (sum && this.wk < 0.02) ? 0.001 : sum ? smooth(0, 1, this.wk) : 1; for (const t of this.tips) B[t.n].scale.setScalar(v); }
     root.updateMatrixWorld(true);
     if (go.gun > 0.02) { // 炮口用世界坐标对准瞄准方向，不受身体倾斜影响
       _m.lookAt(this.aimDir, ZERO, UP); _q.setFromRotationMatrix(_m); B.pack.getWorldQuaternion(_q2).invert(); B.gun.quaternion.slerp(_q2.multiply(_q), smooth(0, 1, go.gun)); B.gun.updateMatrixWorld(true);
     }
     if (go.rifle > 0.02) { _m.lookAt(this.aimDir, ZERO, UP); _q.setFromRotationMatrix(_m); B.haR.getWorldQuaternion(_q2).invert(); B.rifle.quaternion.slerp(_q2.multiply(_q), smooth(0, 1, go.rifle)); B.rifle.updateMatrixWorld(true); }
     if (g > 0.02) { // 让最低的脚正好踩在地面
-      let lo = 1e9; for (const n of ['anL', 'anR']) for (const z of [2.4, -1.4]) lo = Math.min(lo, this.boneWorld(n, 0, -1.3, z, _v).y);
+      let lo = 1e9; for (const n of ['anL', 'anR']) for (const z of [2.4, -1.4]) lo = Math.min(lo, this.boneWorld(n, 0, -this.def.sole, z, _v).y);
       root.position.y -= (lo - this.pos.y) * g; root.updateMatrixWorld(true);
     }
     this.thrusters(dt, moving, up, dn, fw, lf, brake, a);
-    this.hot = damp(this.hot, a?.hot ?? 0, 8, dt); { const U = this.mech.uniforms; U.uHot.value.set(1.5, 0.62, 0.36).multiplyScalar(this.hot * 0.40); U.uGlow.value = 5.2 + bk * 3 + this.hot * 6 + this.lit * 5 + Math.sin(this.bob * 3) * 0.4; U.uGlt.value = this.glt; U.uLit.value = this.lit * 0.42; this.boneWorld('chest', 0, 2.1, -2.0, _v); U.uCore.value.set(_v.x, _v.y, _v.z, 0.25 + this.hot * 4 + this.lit * 4 + bk * 1.2); G.eng.value.set(_v.x, _v.y, _v.z, (this.air * (1.2 + this.thrust * 1.2) + bk * 4 + this.lit * 5)); }
+    this.hot = damp(this.hot, a?.hot ?? 0, 8, dt); { const U = this.mech.uniforms; U.uHot.value.set(...this.def.hot).multiplyScalar(this.hot * 0.40); U.uGlow.value = this.def.glow + bk * 3 + this.hot * 6 + this.lit * 5 + Math.sin(this.bob * 3) * 0.4; U.uGlt.value = this.glt; U.uLit.value = this.lit * 0.42; this.boneWorld('chest', 0, 2.1, -2.0, _v); U.uCore.value.set(_v.x, _v.y, _v.z, 0.25 + this.hot * 4 + this.lit * 4 + bk * 1.2); G.eng.value.set(_v.x, _v.y, _v.z, (this.air * (1.2 + this.thrust * 1.2) + bk * 4 + this.lit * 5)); }
   }
 
   thrusters(dt, moving, up, dn, fw, lf, brake, a) {
@@ -200,17 +202,17 @@ export class Player {
     const to = { main: A * (0.42 + up * 0.7 - dn * 0.25) + bk * 1.5 + x, leg: A * (0.36 + up * 0.8 - dn * 0.2) + bk * 0.9 + x, side: A * (0.3 + up * 0.4) + bk * 0.7, front: brake * 1.2 + clamp(-fw / 70, 0, 1) * 0.7 * A, back: clamp(fw / 70, 0, 1) * 0.5 * A + bk * 0.8, wing: bk * 0.9 * (1 - this.jetK * 0.4) + this.offs.gun * 0.4 + x * 0.7, jet: bk * this.jetK * 1.5, core: this.lit * 1.25 + this.hot * 0.8 + x * 0.4 }; { const j = 1 - this.jetK; to.leg *= j; to.side *= j; to.back *= j; to.main *= 1 - this.jetK * 0.35; }
     for (const k in T) T[k] = damp(T[k], Math.max(0, to[k]), k === 'core' ? 26 : 14, dt);
     this.thrust = T.main;
-    NOZ.forEach(([j, p, r, s, g], i) => {
+    const NOZ = this.def.noz; NOZ.forEach(([j, p, r, s, g], i) => {
       let k = T[g] * (0.88 + 0.2 * Math.sin(this.bob * 57 + i * 2.1)); if (g === 'wing') k *= this.wingHide ? 0 : this.wk;
       const len = s * (1.6 + k * (g === 'wing' ? 7 : g === 'core' ? 13 : 10.5)), wd = s * (0.50 + 0.22 * Math.min(1.4, k));
       _m.compose(_v.set(...p), _q.setFromEuler(_e.set(r[0] * DEG, r[1] * DEG, r[2] * DEG)), _s.set(wd, k < 0.03 ? 0.001 : len, wd)).premultiply(this.mech.bones[j].matrixWorld);
       this.flames.set(i, _m, Math.min(1.25, k * (g === 'wing' ? 0.55 : 0.95)));
     });
-    this.flames.flush();
+    for (let i = NOZ.length; i < this.flames.n; i++) this.flames.set(i, ZM, 0); this.flames.flush();
     // 翼尖光带
     const on = bk > 0.35 && (this.sonic || Math.abs(this.bank) > 0.16) && !this.wingHide;
     for (const t of this.tips) {
-      if (on && !t.tr) t.tr = this.fx.trails.create({ width: 0.15, color: [0.5, 0.19, 0.13], life: 0.26, minDist: 2 });
+      if (on && !t.tr) t.tr = this.fx.trails.create({ width: 0.15, color: this.def.trail, life: 0.26, minDist: 2 });
       if (t.tr) { if (on) { this.boneWorld(t.n, t.s * -0.35, -t.L, 0, _v); this.fx.trails.push(t.tr, _v.x, _v.y, _v.z); } else { this.fx.trails.end(t.tr); t.tr = null; } }
     }
     this.boneWorld('pack', 0, -4, -3, _v); this.fx.warp.heat(_v, 9 + bk * 9, 0.004 + 0.012 * bk + 0.004 * T.main);

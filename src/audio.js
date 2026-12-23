@@ -60,8 +60,8 @@ export class AudioEngine {
   crunch(p, k) { if (!this.ok || this.recent > 6) return; this.recent += 0.7; const o = this.out(p, 0.4 * k + 0.14); this.noise(o, { buf: this.brown, f0: rand(700, 1500), f1: 120, d: 0.35, g: 0.9, dist: true }); this.noise(o, { type: 'bandpass', f0: rand(600, 2400), q: 2, d: 0.1, g: 0.4, at: rand(0.05) }); }
 
   play(n, p = null, k = 1, dur = 1) {
-    if (!this.ok) return; const now = this.c.currentTime; this.last ??= {}; const gap = { lock: 0.028, launch: 0.03, crumble: 0.09, cut: 0.08, step: 0.1 }[n]; if (gap && now - (this.last[n] || 0) < gap) return; this.last[n] = now;
-    const o = this.out(p && ['launch', 'crumble', 'cut'].includes(n) ? p : null, 1), N = (x) => this.noise(o, x), T = (x) => this.tone(o, x), B = this.brown;
+    if (!this.ok) return; const now = this.c.currentTime; this.last ??= {}; const gap = { lock: 0.028, launch: 0.03, crumble: 0.09, cut: 0.08, step: 0.1, feather: 0.03, stick: 0.05, ray: 0.035, lance: 0.04, needle: 0.05 }[n]; if (gap && now - (this.last[n] || 0) < gap) return; this.last[n] = now;
+    const o = this.out(p && ['launch', 'crumble', 'cut', 'stick', 'ray', 'lance'].includes(n) ? p : null, 1), N = (x) => this.noise(o, x), T = (x) => this.tone(o, x), B = this.brown;
     switch (n) {
       case 'step': N({ buf: B, f0: 420, f1: 70, d: 0.2, g: 0.8 }); T({ f0: 78, f1: 34, d: 0.16, g: 0.6 }); N({ type: 'bandpass', f0: 1900, q: 5, d: 0.05, g: 0.12, at: 0.03 }); break;
       case 'jump': N({ f0: 600, f1: 3200, a: 0.02, d: 0.5, g: 0.45, type: 'bandpass' }); T({ f0: 60, f1: 120, d: 0.3, g: 0.5 }); break;
@@ -90,6 +90,21 @@ export class AudioEngine {
       case 'nova': o.rev(1.2); N({ buf: B, f0: 6000, f1: 36, d: 4.6, g: 1.7, dist: true }); T({ f0: 120, f1: 16, d: 3.6, g: 1.5 }); N({ buf: B, f0: 420, f1: 40, a: 0.5, d: 4.5, g: 1.2, at: 0.2 }); N({ type: 'highpass', f0: 1200, f1: 3000, d: 0.5, g: 0.8 }); break;
       case 'rank': T({ type: 'square', f0: midi(74 + k * 2), d: 0.12, g: 0.06 }); T({ type: 'square', f0: midi(81 + k * 2), d: 0.3, g: 0.07, at: 0.08 }); o.rev(0.4); break;
       case 'rebuild': o.rev(0.8); for (let i = 0; i < 8; i++) T({ type: 'triangle', f0: midi([62, 65, 69, 74, 77, 81, 86, 89][i]), d: 0.7, g: 0.1, at: i * 0.07 }); N({ type: 'bandpass', f0: 300, f1: 4000, a: 0.5, d: 1.2, g: 0.35 }); break;
+      case 'feather': N({ type: 'bandpass', f0: 5200 * k, f1: 1500, a: 0.004, d: 0.13, g: 0.42, q: 1.8 }); T({ type: 'triangle', f0: 1900 * k, f1: 620, d: 0.08, g: 0.07 }); T({ f0: 150, f1: 60, d: 0.09, g: 0.35 }); break;
+      case 'stick': N({ type: 'bandpass', f0: 3400, q: 6, d: 0.06, g: 0.5 }); T({ type: 'triangle', f0: 1250, f1: 1180, d: 0.22, g: 0.10 }); break;
+      case 'fanOpen': for (let i = 0; i < 9; i++) N({ type: 'bandpass', f0: 1500 + i * 260, q: 5, d: 0.035, g: 0.34, at: i * 0.019 }); N({ type: 'bandpass', f0: 700, f1: 3200, a: 0.03, d: 0.3, g: 0.4 }); break;
+      case 'fanShut': for (let i = 0; i < 7; i++) N({ type: 'bandpass', f0: 3600 - i * 280, q: 5, d: 0.03, g: 0.36, at: i * 0.014 }); N({ type: 'bandpass', f0: 1900, q: 2.4, d: 0.09, g: 1, at: 0.11 }); T({ type: 'square', f0: 420, f1: 210, d: 0.06, g: 0.12, at: 0.11 }); break;
+      case 'fanBig': o.rev(0.8); for (let i = 0; i < 12; i++) N({ buf: B, f0: 900 + i * 150, f1: 240, d: 0.12, g: 0.8, at: i * 0.036, dist: true }); N({ type: 'bandpass', f0: 180, f1: 1500, a: 0.5, d: 0.6, g: 0.9 }); T({ type: 'sawtooth', f0: 62, f1: 48, a: 0.2, d: 0.9, g: 0.16 }); break;
+      case 'gust': o.rev(0.6); N({ type: 'bandpass', f0: 260, f1: 1500, a: 0.12, d: 1.5, g: 1.1, q: 0.8 }); N({ buf: B, f0: 1800, f1: 120, a: 0.05, d: 2.4, g: 1.1, dist: true }); T({ f0: 90, f1: 34, d: 1.2, g: 0.9 }); break;
+      case 'bird': o.rev(1); T({ type: 'sawtooth', f0: 1350, f1: 2300, a: 0.05, d: 0.34, g: 0.09 }); T({ type: 'sawtooth', f0: 2300, f1: 760, a: 0.02, d: 0.9, g: 0.10, at: 0.26 }); T({ type: 'triangle', f0: 1160, f1: 390, a: 0.02, d: 1.0, g: 0.16, at: 0.28 }); N({ buf: B, f0: 3800, f1: 120, d: 1.8, g: 1.2, dist: true }); N({ type: 'bandpass', f0: 900, f1: 260, a: 0.1, d: 1.6, g: 0.7 }); break;
+      case 'needle': for (let i = 0; i < 3; i++) { T({ type: 'triangle', f0: (2300 + i * 420) * k, f1: 900 + i * 150, d: 0.12, g: 0.09, at: i * 0.016 }); N({ type: 'bandpass', f0: 6200, f1: 2600, d: 0.06, g: 0.2, q: 2, at: i * 0.016 }); } T({ f0: 210, f1: 70, d: 0.1, g: 0.35 }); break;
+      case 'ray': T({ type: 'sawtooth', f0: 2600 * k, f1: 420, d: 0.16, g: 0.10, dist: true }); N({ type: 'bandpass', f0: 4800, f1: 900, d: 0.14, g: 0.4, q: 1.2 }); T({ f0: 160, f1: 44, d: 0.16, g: 0.6 }); break;
+      case 'shatter': o.rev(0.7); for (let i = 0; i < 10; i++) T({ type: 'triangle', f0: rand(1800, 5200), d: rand(0.15, 0.5), g: 0.06, at: i * 0.012 }); N({ type: 'highpass', f0: 4200, f1: 7000, d: 0.4, g: 0.35 }); break;
+      case 'rain': o.rev(0.8); N({ type: 'bandpass', f0: 5200, f1: 1800, a: 0.2, d: dur, g: 0.42, q: 0.7 }); for (const f of [587, 880, 1175]) T({ type: 'triangle', f0: f, f1: f * 0.5, a: 0.05, d: dur, g: 0.06 }); break;
+      case 'lance': T({ type: 'sawtooth', f0: 3000 * k, f1: 260, d: 0.2, g: 0.07 }); N({ type: 'bandpass', f0: 5600, f1: 700, d: 0.18, g: 0.35 }); break;
+      case 'well': o.rev(1); T({ f0: 36, f1: 78, a: 1.2, d: 2.0, g: 1.1 }); T({ type: 'sawtooth', f0: 48, f1: 190, a: 1.5, d: 1.9, g: 0.14 }); N({ buf: B, f0: 160, f1: 2600, a: 1.7, d: 1.9, g: 1.1, dist: true }); N({ type: 'bandpass', f0: 300, f1: 5200, a: 1.8, d: 1.9, g: 0.35 }); break;
+      case 'sun': o.rev(0.8); N({ buf: B, f0: 420, f1: 3800, a: dur * 0.9, d: dur, g: 1.4, dist: true }); T({ type: 'sawtooth', f0: 44, f1: 92, a: dur * 0.8, d: dur, g: 0.24, dist: true }); T({ f0: 120, f1: 30, d: 1.0, g: 1 }); break;
+      case 'swap': o.rev(0.5); N({ type: 'bandpass', f0: 600, f1: 5200, a: 0.05, d: 0.26, g: 0.6 }); for (const [f, a] of [[392, 0], [587, 0.06], [880, 0.12]]) T({ type: 'triangle', f0: f, d: 0.35, g: 0.12, at: a }); T({ f0: 130, f1: 40, d: 0.3, g: 0.7, at: 0.1 }); break;
       case 'ui': T({ type: 'triangle', f0: 880, f1: 1320, d: 0.12, g: 0.12 }); break;
     }
   }

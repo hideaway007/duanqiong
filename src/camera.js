@@ -25,7 +25,7 @@ export class CameraRig {
     const fk = 18 + boost * 26 + smooth(80, 300, sp) * 20;
     this.focus.x = damp(this.focus.x, _t.x, fk, dt); this.focus.y = damp(this.focus.y, _t.y, fk, dt); this.focus.z = damp(this.focus.z, _t.z, fk, dt);
     if (this.focus.distanceTo(_t) > 60) this.focus.copy(_t);
-    const wantD = lerp(pl.grounded ? 29 : 30, 46, boost) + (pl.wk || 0) * (1 - boost) * 7 + (pl.camPull || 0);
+    const wantD = lerp(pl.def.dist ?? 30, 46, boost) + (pl.wk || 0) * (1 - boost) * 7 + (pl.camPull || 0);
     this.dist = damp(this.dist, wantD, 4, dt); this.side = damp(this.side, pl.camSide ?? 7.6 - boost * 2.6, 5, dt);
     this.fovKick = damp(this.fovKick, 0, 5, dt); this.kick = damp(this.kick, 0, 9, dt);
     this.fov = damp(this.fov, 60 + boost * 13 + smooth(60, 460, sp) * 14 + (pl.camFov || 0), 6, dt);
