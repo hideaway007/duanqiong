@@ -2,7 +2,7 @@
 
 驾驶机甲飞越黄昏的东京，潜入东京湾，或在楼群之间加速突破音障。按 **1、2、3** 随时切换机体。用玄扇召唤火鸟，操控流霞的棱镜折射光束，或驾驶白鸢用光波切开大楼。
 
-**[下载离线版 断穹.html](https://github.com/hideaway007/duanqiong/raw/refs/heads/main/%E6%96%AD%E7%A9%B9.html)** · [下载完整源码 ZIP](https://github.com/hideaway007/duanqiong/archive/refs/heads/main.zip)
+**[在线试玩《断穹 · 东京》](https://hideaway007.github.io/duanqiong/)** · [下载离线版 断穹.html](https://github.com/hideaway007/duanqiong/raw/refs/heads/main/%E6%96%AD%E7%A9%B9.html) · [下载完整源码 ZIP](https://github.com/hideaway007/duanqiong/archive/refs/heads/main.zip)
 
 双击 `断穹.html` 就能玩，不需要联网或安装。推荐新版 Chrome 或 Edge，用鼠标加键盘。
 
@@ -35,6 +35,7 @@ npm ci
 npm run dev        # 打开 http://localhost:5188
 npm test           # 城市破坏和评分的逻辑测试
 npm run build      # 重新生成 断穹.html
+npm run build:pages  # 生成可部署到 GitHub Pages 的 dist-pages/ 目录
 node tools/e2e.mjs file 1   # 用真实按键试玩成品并统计帧率，最后的数字是机体编号
 node tools/shot.mjs index.html fuzz tools/fuzz.js       # 随机乱按压测（先开 npm run dev）
 node tools/shot.mjs index.html fuzz tools/fuzz-sea.js   # 潜水和破水压测

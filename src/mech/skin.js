@@ -1,12 +1,13 @@
 // 外部高模主体：读取 tools/split-mech.py 写出的二进制（量化顶点 + 三张 WebP 贴图），绑到机体骨架上。
 import * as THREE from 'three';
-import url from '../data/xuan.bin?inline';
+import url from '../data/xuan.bin';
 import { pbr } from '../gfx/core.js';
 import { XUAN } from './xuan.js';
 
 let D = null;
 export async function loadSkin(renderer) {
-  const buf = await (await fetch(url)).arrayBuffer(), dv = new DataView(buf), gl = dv.getUint32(0, true), raw = await new Response(new Blob([new Uint8Array(buf, 4, gl)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), hl = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))); let o = 4 + hl; const S = {}; for (const [k, n] of head.sec) { S[k] = raw.slice(o, o + n); o += n; }
+  const response = await (window.dqBoot?.take('xuan') ?? fetch(url));
+  const buf = await response.arrayBuffer(), dv = new DataView(buf), gl = dv.getUint32(0, true), raw = await new Response(new Blob([new Uint8Array(buf, 4, gl)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), hl = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))); let o = 4 + hl; const S = {}; for (const [k, n] of head.sec) { S[k] = raw.slice(o, o + n); o += n; }
   let q = 4 + gl; const tex = {}; await Promise.all(head.tex.map(([k, n]) => { const part = new Uint8Array(buf, q, n); q += n; return createImageBitmap(new Blob([part], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).then((im) => { const t = tex[k] = new THREE.Texture(im); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.colorSpace = k === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; renderer.initTexture(t); }); })); D = { head, S, tex };
 }
 const FRAG = /* glsl */`{

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 5188 --strictPort",
     "build": "vite build && cp dist/index.html 断穹.html",
+    "build:pages": "vite build --mode pages && node tools/pack-pages.mjs",
     "preview": "vite preview --port 5189 --strictPort",
     "test": "node --test \"tests/**/*.test.js\""
   },

@@ -19,25 +19,61 @@ import { Hud } from './ui/hud.js';
 import { settings, loadSettings, saveSettings } from './config.js';
 import { clamp, damp, smooth, rand } from './util.js';
 
-const $ = (s) => document.querySelector(s), pause = () => new Promise((r) => setTimeout(r, 20));
+const $ = (s) => document.querySelector(s), pause = () => new Promise((r) => setTimeout(r, 0));
 class Game {
   async load() {
-    const step = async (k) => { $('#load i').style.transform = `scaleX(${k})`; await pause(); }; loadSettings(); installFog(); await step(0.03);
-    const canvas = $('#view'), r = this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false, stencil: false }); r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false; G.noise.value = makeNoise2D(); await step(0.08); G.noise3.value = makeNoise3D(); await step(0.14);
-    this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0, 1, 2); this.fxScene = new THREE.Scene(); this.tmp = new THREE.Vector3(); const books = new Flipbooks(r); this.fx = new FX(this.scene, this.fxScene, books); this.world = await new World().build(r, this.scene, this.fxScene, this.fx, step); for (let k = 0; k < 1;) { k = books.step(8); await step(0.86 + k * 0.10); }
+    const step = async (k) => {
+      if (window.dqBoot) window.dqBoot.step(k);
+      else $('#load i').style.transform = `scaleX(${k})`;
+      await pause();
+    };
+    loadSettings(); installFog(); await step(0.03);
+    const canvas = $('#view'), r = this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false, stencil: false });
+    r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
+    this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0, 1, 2); this.fxScene = new THREE.Scene();
+
+    // Decode the full model while preparing the world. Each GPU batch restores
+    // the render target before yielding to the map builder and image decoder.
+    const buildWorld = async () => {
+      await step(0.08); G.noise.value = makeNoise2D(); await step(0.11);
+      G.noise3.value = makeNoise3D(); await step(0.14);
+      this.tmp = new THREE.Vector3();
+      const books = new Flipbooks(r);
+      this.fx = new FX(this.scene, this.fxScene, books);
+      const bake = async () => { while (books.step(16) < 1) await pause(); };
+      this.world = new World();
+      await Promise.all([this.world.build(r, this.scene, this.fxScene, this.fx, step), bake()]);
+    };
+    await Promise.all([loadSkin(r), buildWorld()]);
+    await step(0.90);
     const W = this.world; this.city = W.city; this.landmarks = W.landmarks; this.style = new Style(); this.audio = new AudioEngine(); this.rig = new CameraRig(innerWidth / innerHeight); Object.assign(this.fx, { city: this.city, dmg: W.dmg, traffic: W.traffic, ocean: W.ocean, cam: this.rig, audio: this.audio });
-    await loadSkin(r); this.player = new Player(this.scene, this.fxScene, this.fx, this.city); this.player.audio = this.audio; this.targets = new Targets(this.scene, this.fx, this.city, this.player); this.input = new Input(canvas); this.combat = new Combat(this); this.post = new Post(r); this.hud = new Hud(this);
+    this.player = new Player(this.scene, this.fxScene, this.fx, this.city); this.player.audio = this.audio; this.targets = new Targets(this.scene, this.fx, this.city, this.player); this.input = new Input(canvas); this.combat = new Combat(this); this.post = new Post(r); this.hud = new Hud(this);
     this.targets.onKill = (t, by) => this.gain(by || 'chain', { drone: 9, ship: 160 }[t.kind]); this.targets.onCrash = (p) => { this.fx.bigBlast(p, 80); this.city.damageSphere(p, 44, { force: 120 }); this.flash([1, 0.93, 0.82], 0.4, 0.3); this.gain('chain', 90); }; this.city.onScore = (n, chain) => { if (chain) this.gain('chain', n * 0.35); };
     this.player.onSmash = (n, p) => { this.style.move('smash'); this.gain('smash', n); this.rig.shake(0.26); if ((this.smashT ?? 0) <= 0) { this.smashT = 0.3; this.hitstop(0.035); this.audio.explosion(p, 16); this.fx.dust(p, 12, 6); this.fx.warp.shock(p, 5, 50, 0.4, 0.03); this.fx.burst(p, 20, 110, [9, 5, 2.4], null, 1, 0.12, 0.8); } this.player.vel.multiplyScalar(0.985); };
     this.player.onMorph = () => { this.mo = 1; this.expose(0.42); };
     this.player.onTower = (smash) => { if (!smash || (this.towT ?? 0) > 0) return; this.towT = 0.4; const p = this.player.center(new THREE.Vector3()); this.fx.burst(p, 60, 130, [12, 7, 3], null, 1, 0.14, 1); this.rig.shake(0.5); this.audio.explosion(p, 18); this.gain('smash', 12); this.landmarks.hurt((x, y, z) => Math.hypot(x - p.x, y - p.y, z - p.z) - 14, 2.5); };
     this.stops = []; this.scale = 1; this.fl = { c: [1, 1, 1], a: 0, d: 1, t: 1 }; this.ex = 1; this.hushT = 0; this.mode = 'title'; this.res = 0.85; this.ft = 16; this.real = 0; this.goto(0); this.swapMech(clamp(settings.mech | 0, 0, MECHS.length - 1), true); this.hud.mech(); this.resize(); addEventListener('resize', () => this.resize());
-    $('#start').onclick = () => this.start(); $('#resume').onclick = () => this.start(); this.input.onLock = (l) => { if (!l && this.mode === 'play' && !this.input.fake) this.pause(); }; this.input.onEsc = () => { this.input.clear(); this.pause(); }; await step(0.97); this.prewarm(); await step(1); $('#load').classList.add('off'); $('#title').classList.remove('off'); r.setAnimationLoop((t) => this.frame(t)); return this;
+    $('#start').onclick = () => this.start(); $('#resume').onclick = () => this.start(); this.input.onLock = (l) => { if (!l && this.mode === 'play' && !this.input.fake) this.pause(); }; this.input.onEsc = () => { this.input.clear(); this.pause(); }; await step(0.93); await this.prewarm(step); await step(1); $('#load').classList.add('off'); delete window.dqBoot; $('#title').classList.remove('off'); r.setAnimationLoop((t) => this.frame(t)); return this;
   }
   // 启动时把每种特效都画一次，避免第一次出招时现场编译着色器而卡顿
-  prewarm() {
+  async prewarm(step) {
     const p = this.player.center(new THREE.Vector3()).add({ x: 0, y: 60, z: 0 }), F = new THREE.Vector3(0, 0, 1), C = this.combat, fx = this.fx; C.kits.forEach((k) => k.show(true)); this.player.mechs.forEach((m) => { m.show(true); m.bits.forEach((b) => { b.visible = true; }); }); fx.shells.L.forEach((s) => { s.m.visible = true; }); fx.debris.spawn(p.x, p.y, p.z, 0, 0, 0, 1, 0x888888, 1, 0); fx.debris.cars.put(p.x, p.y, p.z, 0, 0, 0, 1, 1, 1, 0x888888, 1); fx.smoke.add(p.x, p.y, p.z, 0, 0, 0, { life: 1, s0: 1, s1: 2, heat: 1 }); fx.warp.shock(p, 1, 4, 1, 0.001); const k = this.city.near(p.x, p.z, 400)[0]; if (k !== undefined) this.city.activate(k);
-    for (const T of [fx.trails, fx.smokeTrails]) { const t = T.create({ life: 9 }); for (let i = 0; i < 4; i++) T.push(t, p.x + i * 4, p.y, p.z); T.end(t); } fx.bolts.begin(); fx.bolts.put(p, F, 5, 0.2, [1, 1, 1], 0.01); fx.bolts.flush(); this.rig.update(0.016, this.player, this.city); fx.update(0.016, this.rig.cam); this.city.update(0.016); const mats = [this.city.mFast, this.city.mCut]; for (const a of [0, 1]) { this.world.update(0, this.rig.cam.position, this.rig.dir, this.renderer); this.city.chunks.forEach((c, i) => { if (c) c.mesh.material = mats[(i + a) % 2]; }); this.renderer.shadowMap.needsUpdate = true; this.render(); }
+    for (const T of [fx.trails, fx.smokeTrails]) { const t = T.create({ life: 9 }); for (let i = 0; i < 4; i++) T.push(t, p.x + i * 4, p.y, p.z); T.end(t); } fx.bolts.begin(); fx.bolts.put(p, F, 5, 0.2, [1, 1, 1], 0.01); fx.bolts.flush(); this.rig.update(0.016, this.player, this.city); fx.update(0.016, this.rig.cam); this.city.update(0.016); const mats = [this.city.mFast, this.city.mCut];
+    // Submit the shader programs together, before the first draw forces a wait.
+    // Compile against the same offscreen targets as Post.render().
+    const r = this.renderer, cam = this.rig.cam, post = this.post;
+    if (r.extensions.has('KHR_parallel_shader_compile')) {
+      const jobs = [];
+      try {
+        for (const [scene, target] of [[this.scene, post.A], [this.fxScene, post.B], [fx.smoke.scene, post.S], [fx.warp.scene, post.W]]) {
+          r.setRenderTarget(target);
+          jobs.push(r.compileAsync(scene, cam));
+        }
+      } finally { r.setRenderTarget(null); }
+      await Promise.all(jobs);
+    }
+    await step(0.98);
+    for (const a of [0, 1]) { this.world.update(0, this.rig.cam.position, this.rig.dir, this.renderer); this.city.chunks.forEach((c, i) => { if (c) c.mesh.material = mats[(i + a) % 2]; }); this.renderer.shadowMap.needsUpdate = true; this.render(); }
     C.kits.forEach((k) => k.show(false)); this.player.mechs.forEach((m) => m.show(false)); this.player.mech.show(true); fx.shells.L.forEach((s) => { s.m.visible = false; }); fx.clear(); this.rebuild(true); const gl = this.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
   // ---- 画面节奏控制 ----

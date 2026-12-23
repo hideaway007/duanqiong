@@ -1,9 +1,10 @@
 // 解码打包好的东京地图，并把道路、铁路折线还原成米制坐标。
-import url from '../data/tokyo.bin?inline';
+import url from '../data/tokyo.bin';
 import { MIRROR } from '../config.js';
 
 export async function loadMap() {
-  const res = await fetch(url), buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const res = await (window.dqBoot?.take('tokyo') ?? fetch(url));
+  const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const S = {};
   for (const k in head.s) { S[k] = new Uint8Array(buf, o, head.s[k][1]); o += head.s[k][1]; }
   const u16 = (a) => { const N = a.length / 2, r = new Uint16Array(N); for (let i = 0; i < N; i++) r[i] = a[i] | (a[N + i] << 8); return r; };
