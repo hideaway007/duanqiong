@@ -1,0 +1,11 @@
+node_modules
+dist
+shots
+mapdata
+.DS_Store
+
+.env
+.env.*
+*.local
+参考/
+*版备份/

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>断穹 · 东京</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141a24'/%3E%3Cpath d='M16 4l3 11 9-5-8 9 6 7-10-4-10 4 6-7-8-9 9 5z' fill='%23ffb36b'/%3E%3C/svg%3E">
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="hud2d"></canvas>
+<div id="hud" class="off">
+  <div id="place"><b></b><span></span></div>
+  <div id="rank"><div class="meta"><span class="rname"></span><div class="bar"><i></i></div><span class="hits"><b>0</b> 连破</span></div><div class="letter">D</div></div>
+  <div id="score"><b>0</b><span>破坏值</span></div>
+  <div id="arms"></div>
+  <div id="flight"><div><b class="spd">0</b><span>千米/时</span></div><div><b class="alt">0</b><span>高度 米</span></div></div>
+  <div id="caption"><div class="cn"></div><div class="en"></div></div>
+  <div id="tip"></div>
+</div>
+<div id="bars"><i></i><i></i></div>
+<div id="load"><div><h1>断穹</h1><p>正在载入东京</p><div class="track"><i></i></div></div></div>
+<div id="title" class="panel off">
+  <div class="tl"><h1>断穹</h1><p class="sub">东京 · 黄昏</p><p class="lede">夕阳落进东京湾之前，这座城市归你。<br>变形机「玄扇」，准许使用全部远程武装。</p><button id="start">出击</button></div>
+  <div class="keys" id="keys"></div>
+  <p class="credit">地图数据：国土交通省 PLATEAU、国土地理院、© OpenStreetMap 贡献者。建筑外观与招牌为虚构。</p>
+</div>
+<div id="pause" class="panel off">
+  <div class="tl"><h2>暂停</h2><button id="resume">继续</button><h3>前往</h3><div class="spots" id="spots"></div><h3>设置</h3><div class="opts" id="opts"></div></div>
+  <div class="keys" id="keys2"></div>
+</div>
+<div id="fatal" class="off"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
