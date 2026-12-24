@@ -23,16 +23,14 @@ const worker = asset('./assets/' + entries.find(name => /^worker-.*[.]js$/.test(
 const revision = createHash('sha256').update(JSON.stringify([files, worker]))
   .update(readFileSync('src/gen/ao.js')).digest('hex').slice(0, 20);
 
-// 仅正式站触屏版使用公共镜像。两条线路的脚本和模型都必须匹配同一份发布清单。
+// 正式站的电脑和手机共用选路逻辑。两条线路的脚本和模型必须匹配同一份发布清单。
 function boot(files, worker, main, revision) {
-  const mobile = document.documentElement.hasAttribute('data-mobile') || matchMedia('(pointer: coarse)').matches;
-  const mirror = mobile && location.hostname === 'hideaway007.github.io' && location.pathname.startsWith('/duanqiong/');
+  const mirror = location.hostname === 'hideaway007.github.io' && location.pathname.startsWith('/duanqiong/');
   const preferCDN = mirror && new URLSearchParams(location.search).get('cdn') === '1';
   const url = (file, cdn) => cdn ? 'https://cdn.jsdelivr.net/gh/hideaway007/duanqiong@gh-pages/' + file.path.slice(2) : file.path;
-  if (mobile) files.worker = worker;
   const text = document.querySelector('#load p');
   const bar = document.querySelector('#load i');
-  const total = Object.values(files).reduce((sum, file) => sum + file.size, 0);
+  const total = worker.size + main.size + Object.values(files).reduce((sum, file) => sum + file.size, 0);
   const tasks = {};
   let loaded = 0, stage = 0, failed = false, pending = false;
   function update() {
@@ -57,7 +55,7 @@ function boot(files, worker, main, revision) {
     text.textContent = '连接中断，请重试';
     text.after(retry);
   }
-  async function download(file) {
+  async function download(file, preferred, winner) {
     const controller = new AbortController();
     const { size, integrity } = file;
     let progress = 0, timer;
@@ -77,41 +75,52 @@ function boot(files, worker, main, revision) {
         if (offset > progress) { loaded += offset - progress; progress = offset; update(); }
       }
       if (offset !== size) throw new Error('资源下载不完整');
-      return data;
+      return { data, cdn };
     }
     if (!mirror) return read(false);
-    let release;
-    const backup = new Promise(resolve => { release = resolve; timer = setTimeout(resolve, 1200); });
-    const primary = read(preferCDN).catch(error => { release(); throw error; });
-    try { return await Promise.any([primary, backup.then(() => read(!preferCDN))]); }
+    try {
+      if (preferred === undefined) return await Promise.any([read(false), read(true)]);
+      // 首选线路超时、失败或测速结果晚到时，立即让另一条线路接力。每个文件只采用一份。
+      let release;
+      const backup = new Promise(resolve => { release = resolve; timer = setTimeout(resolve, 900); });
+      winner?.then(cdn => { if (cdn !== preferred) release(); });
+      const primary = read(preferred).catch(error => { release(); throw error; });
+      return await Promise.any([primary, backup.then(() => read(!preferred))]);
+    }
     finally { clearTimeout(timer); controller.abort(); }
   }
+  const scriptURL = data => URL.createObjectURL(new Blob([data], { type: 'text/javascript' }));
+  function failedDownload(error) { console.error(error); fail(); return null; }
+  // 让两站并行发送最小的必需文件，直接复用先完成校验的那一份。旧 ?cdn=1 链接仍可用。
+  const probe = download(worker, preferCDN ? true : undefined).catch(failedDownload);
+  const winner = probe.then(result => result?.cdn ?? false);
+  // 弱网下不串行等待整个 Worker。其余文件最多等 200 ms，测速结果出来后仍能切换。
+  const route = mirror && !preferCDN
+    ? Promise.race([winner, new Promise(resolve => setTimeout(() => resolve(false), 200))])
+    : Promise.resolve(preferCDN);
+  const get = file => route.then(cdn => download(file, cdn, winner)).catch(failedDownload);
   window.dqBoot = {
     revision,
+    worker: probe.then(result => result && scriptURL(result.data)),
     async take(key) {
       const response = await tasks[key];
       delete tasks[key];
       if (!response) throw new Error('资源下载失败，请刷新重试');
-      return new Response(response);
+      return new Response(response.data);
     },
     step(k) { stage = k; update(); }
   };
-  for (const [name, file] of Object.entries(files)) {
-    const task = download(file).catch(error => { console.error(error); fail(); return null; });
-    if (name === 'worker') window.dqBoot.worker = task.then(bytes =>
-      bytes ? URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' })) : file.path);
-    else tasks[name] = task;
-  }
-  function start(cdn, fallback) {
+  for (const [name, file] of Object.entries(files)) tasks[name] = get(file);
+  // 主脚本也参与选路。等下载和校验成功再挂载，避免两条线路分别启动一次游戏。
+  Promise.all([get(main), probe]).then(([result]) => {
+    if (!result || failed) return;
     const script = document.createElement('script');
     script.type = 'module';
-    script.crossOrigin = 'anonymous';
-    if (mirror) script.integrity = main.integrity;
-    script.onerror = () => fallback ? start(!cdn, false) : fail();
-    script.src = url(main, cdn);
+    script.src = scriptURL(result.data);
+    script.onload = () => URL.revokeObjectURL(script.src);
+    script.onerror = () => { URL.revokeObjectURL(script.src); fail(); };
     document.head.append(script);
-  }
-  start(preferCDN, mirror);
+  }).catch(failedDownload);
   update();
 }
 
@@ -119,6 +128,9 @@ let html = readFileSync(dir + 'index.html', 'utf8');
 const moduleTag = html.match(/<script type="module"[^>]*src="(\.\/assets\/[^"]+\.js)"[^>]*><\/script>/);
 if (!moduleTag) throw new Error('缺少游戏主脚本');
 const main = asset(moduleTag[1]);
+if (readFileSync(dir + main.path, 'utf8').includes('import.meta.url')) {
+  throw new Error('Blob 主模块不能相对 import.meta.url 加载资源，请检查 Pages 构建配置');
+}
 html = html.replace(moduleTag[0], '');
 html = html.replace(/<link\b[^>]*href="(\.\/assets\/[^"]+\.css)"[^>]*>/g, (_, file) => {
   const css = readFileSync(dir + file, 'utf8');
