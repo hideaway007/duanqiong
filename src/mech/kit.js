@@ -102,26 +102,28 @@ export const off = (p, r, d) => { const v = V(0, d, 0).applyEuler(new THREE.Eule
 
 
 // 装配：代码生成的零件合并成一个蒙皮网格；有外部高模的机体另加一层贴图网格，共用同一副骨架
-export function assemble(scene, def) {
-  const { J, IDX } = def.rig, geo = def.build().geometry(), bones = J.map(([n]) => { const b = new THREE.Bone(); b.name = n; b.rotation.order = 'YXZ'; return b; });
+export function assemble(scene, def, forged = null) {
+  const { J, IDX } = def.rig, geo = forged || def.build().geometry(), bones = J.map(([n]) => { const b = new THREE.Bone(); b.name = n; b.rotation.order = 'YXZ'; return b; });
   J.forEach(([n, p, a], i) => { if (p) { const q = J[IDX[p]][2]; bones[IDX[p]].add(bones[i]); bones[i].position.set(a[0] - q[0], a[1] - q[1], a[2] - q[2]); } bones[i].userData.rest = bones[i].position.clone(); });
   const inv = J.map(([, , a]) => new THREE.Matrix4().makeTranslation(-a[0], -a[1], -a[2]));
   const sk = new THREE.Skeleton(bones, inv);
-  const u = { uGlow: { value: 1.6 }, uHot: { value: new THREE.Vector3() }, uGlt: { value: 0 }, uLit: { value: 0 }, uCore: { value: new THREE.Vector4() } };
+  const u = { uGlow: { value: 1.6 }, uHot: { value: new THREE.Vector3() }, uGlt: { value: 0 }, uLit: { value: 0 }, uCore: { value: new THREE.Vector4() }, uSway: { value: 0 } };
   const body = new THREE.SkinnedMesh(geo, def.material(u)); body.bind(sk, new THREE.Matrix4()); body.frustumCulled = false; scene.add(body);
   body.castShadow = body.receiveShadow = true; const skins = [body]; if (def.skin) { const m = def.skin(u, sk); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); skins.push(m); }
   scene.add(bones[0]);
+  // 平时机体离镜头几十米，用远景网格；镜头贴近（大招特写）才画全精度。影子一律用远景网格
+  const lod = geo.userData.lod; if (lod) { const near = () => geo.setDrawRange(0, lod.near), far = () => geo.setDrawRange(lod.near, lod.far), c = new THREE.Vector3(); body.onBeforeRender = (r, s, cam) => { c.setFromMatrixPosition(bones[IDX.chest].matrixWorld).distanceTo(cam.position) < 24 ? near() : far(); }; body.onBeforeShadow = far; }
 
   const J2 = Object.fromEntries(JOINTS.map((n, i) => [n, bones[i]]));
 
   // 大招时翼刃脱离机体，用独立网格表现
   const bits = WINGS.map((n) => {
-    const id = IDX[n], src = geo.attributes, keep = []; const a = J[id][2];
-    for (let i = 0; i < src.position.count; i++) if (src.skinIndex.getX(i) === id) keep.push(i);
-    const g = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal', 'color', 'aGlow', 'aE', 'aMR']) { const s = src[k], z = s.itemSize, d = new Float32Array(keep.length * z); keep.forEach((v, i) => { for (let q = 0; q < z; q++) d[i * z + q] = s.array[v * z + q]; }); g.setAttribute(k, new THREE.BufferAttribute(d, z)); }
+    const id = IDX[n], src = geo.attributes, ix = geo.index, keep = [], at = new Map(), tri = []; const a = J[id][2];
+    if (ix) { for (let i = 0, n = geo.userData.lod?.near ?? ix.count; i < n; i++) { const v = ix.getX(i); if (src.skinIndex.getX(v) !== id) continue; let q = at.get(v); if (q === undefined) { at.set(v, q = keep.length); keep.push(v); } tri.push(q); } } else for (let i = 0; i < src.position.count; i++) if (src.skinIndex.getX(i) === id) keep.push(i);
+    const g = new THREE.BufferGeometry(); if (ix) g.setIndex(tri);
+    for (const k in src) { if (k.startsWith('skin')) continue; const s = src[k], z = s.itemSize, d = new s.array.constructor(keep.length * z); keep.forEach((v, i) => { for (let q = 0; q < z; q++) d[i * z + q] = s.array[v * z + q]; }); g.setAttribute(k, new THREE.BufferAttribute(d, z, s.normalized)); }
     g.translate(-a[0], -a[1], -a[2]);
     const m = new THREE.Mesh(g, body.material); m.castShadow = true; m.visible = false; m.frustumCulled = false; scene.add(m); return m;
   });
-  const mech = { def, body, skins, bones: J2, root: bones[0], uniforms: u, bits, tris: skins.reduce((s, m) => s + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0), allBones: bones, show(on) { skins.forEach((m) => { m.visible = on; }); if (!on) bits.forEach((b) => { b.visible = false; }); } }; return mech;
+  const mech = { def, body, skins, bones: J2, root: bones[0], uniforms: u, bits, tris: skins.reduce((s, m) => s + (m.geometry.userData.lod?.near ?? m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0), allBones: bones, show(on) { skins.forEach((m) => { m.visible = on; }); if (!on) bits.forEach((b) => { b.visible = false; }); } }; return mech;
 }

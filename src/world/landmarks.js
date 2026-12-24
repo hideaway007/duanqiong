@@ -16,7 +16,7 @@ export class Landmarks {
     this.fx = fx; this.city = city; this.towers = []; this.falling = []; this.scene = scene;
     this.tokyoTower(scene, M); this.skytree(scene, M); this.bridge(scene, M, roads); city.extra = (x, y, z) => this.inside(x, y, z);
   }
-  mat(flood, key) { const m = pbr({ key: 'steel-' + key, uniforms: { uFl: { value: new THREE.Vector3(...flood) } }, vertPars: 'attribute vec4 aC; varying vec4 vC4; varying vec3 vOP;', vertMain: 'vC4 = aC; vOP = position;', fragPars: 'varying vec4 vC4; varying vec3 vOP; uniform vec3 uFl;', fragColor: 'diffuseColor.rgb = vC4.rgb*(0.8 + 0.3*texture2D(uNoise, vOP.xy*0.06 + vOP.z*0.04).r); mR = 0.5; mM = 0.1; mE = vC4.a > 0.01 ? vC4.rgb*vC4.a*(0.7 + 0.3*step(0.3, fract(vOP.y*0.31))) : vC4.rgb*uFl;' }); return m; }
+  mat(flood, key) { const m = pbr({ key: 'steel-' + key, uniforms: { uFl: { value: new THREE.Vector3(...flood) } }, vertPars: 'attribute vec4 aC; varying vec4 vC4; varying vec3 vOP;', vertMain: 'vC4 = aC; vOP = position;', fragPars: 'varying vec4 vC4; varying vec3 vOP; uniform vec3 uFl;', fragColor: 'diffuseColor.rgb = vC4.rgb*(0.8 + 0.3*texture2D(uNoise, vOP.xy*0.06 + vOP.z*0.04).r); mR = 0.5; mM = 0.1; mE = (vC4.a > 0.01 ? vC4.rgb*vC4.a*(0.7 + 0.3*step(0.3, fract(vOP.y*0.31)))*(1.0 - 0.9*uDay) : vC4.rgb*uFl*(1.0 - 0.98*uDay));' }); return m; }
   tower(scene, x, z, prof, sects, mat, name, hp) { const T = { x, z, prof, name, top: sects[sects.length - 1].y1, list: sects.map((s) => { const m = new THREE.Mesh(s.g, mat); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; scene.add(m); return { ...s, m, hp, on: true }; }), hp, cut: Infinity }; this.towers.push(T); return T; }
 
   tokyoTower(scene, M) {

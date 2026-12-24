@@ -1,15 +1,15 @@
 // 体积烟火粒子：CPU 更新和按深度排序，半分辨率绘制，五向受光 + 黑体辐射 + 软边缘。
 import * as THREE from 'three';
-import { G, FOG_PARS, NL, f3, SUN } from '../gfx/core.js';
+import { G, FOG_PARS, NL } from '../gfx/core.js';
 import { LIMITS } from '../config.js';
 import { GRID, FRAMES } from './volume.js';
 import { rand, TAU } from '../util.js';
 
 const VS = /* glsl */`
-attribute vec4 iP, iQ, iR; uniform vec4 fxP[${NL}]; uniform vec3 fxC[${NL}]; uniform vec3 uPlayer, uSun; varying vec2 vU0, vU1, vP; varying vec4 vW; varying float vF, vA, vH, vZ, vS, vK, vPl; varying vec3 vT, vSunC, vAmb, vFxC, vWP; varying vec4 vFx; varying float vFz, vSz;
+attribute vec4 iP, iQ, iR; uniform vec4 fxP[${NL}]; uniform vec3 fxC[${NL}]; uniform vec3 uPlayer, uSun, SUND; uniform float uDay; varying vec2 vU0, vU1, vP; varying vec4 vW; varying float vF, vA, vH, vZ, vS, vK, vPl; varying vec3 vT, vSunC, vAmb, vFxC, vWP; varying vec4 vFx; varying float vFz, vSz;
 vec2 cellUv(float f, vec2 q){ return (vec2(mod(f, ${GRID}.0), floor(f/${GRID}.0)) + q)/${GRID}.0; }
 void main(){ vec4 mv = viewMatrix*vec4(iP.xyz, 1.0); float c = cos(iQ.x), s = sin(iQ.x); vec2 q = position.xy; vZ = -mv.z; vS = iP.w; mv.xy += mat2(c, s, -s, c)*q*iP.w; mv.z += min(iP.w*0.35, max(0.0, -mv.z - 4.0)*0.5); vP = q; vec2 u = q*0.488 + 0.5; float f = clamp(iQ.y, 0.0, ${FRAMES - 1}.0); vF = fract(f); vU0 = cellUv(floor(f), u); vU1 = cellUv(min(floor(f) + 1.0, ${FRAMES - 1}.0), u); vA = iQ.z; vH = iQ.w; vT = iR.rgb; vK = iR.w;
-  mat2 R = mat2(c, -s, s, c); vec3 sv = mat3(viewMatrix)*${f3(SUN)}; sv.xy = R*sv.xy; vec3 w = sv*sv; vW = vec4(sv.x > 0.0 ? w.x : 0.0, sv.x > 0.0 ? 0.0 : w.x, sv.y > 0.0 ? w.y : 0.0, sv.y > 0.0 ? 0.0 : w.y); vSz = sv.z > 0.0 ? w.z : w.z*0.25; float lowSh = smoothstep(5.0, 70.0, iP.y); vSunC = uSun*mix(0.22, 1.0, lowSh); vAmb = mix(vec3(0.085,0.070,0.095), vec3(0.17,0.085,0.10), smoothstep(0.0, 160.0, iP.y)); { float wh = smoothstep(0.70, 0.84, min(iR.x, min(iR.y, iR.z)))*step(iQ.w, 0.01); vSunC = mix(vSunC, vec3(1.45,1.02,0.78)*mix(0.35, 1.0, lowSh), wh*0.8); vAmb += vec3(0.075,0.115,0.175)*wh; }
+  mat2 R = mat2(c, -s, s, c); vec3 sv = mat3(viewMatrix)*SUND; sv.xy = R*sv.xy; vec3 w = sv*sv; vW = vec4(sv.x > 0.0 ? w.x : 0.0, sv.x > 0.0 ? 0.0 : w.x, sv.y > 0.0 ? w.y : 0.0, sv.y > 0.0 ? 0.0 : w.y); vSz = sv.z > 0.0 ? w.z : w.z*0.25; float lowSh = smoothstep(5.0, 70.0, iP.y); vSunC = mix(uSun, vec3(2.0,1.90,1.70), uDay)*mix(mix(0.22, 0.7, uDay), 1.0, lowSh); vAmb = mix(mix(vec3(0.085,0.070,0.095), vec3(0.17,0.085,0.10), smoothstep(0.0, 160.0, iP.y)), vec3(0.24,0.29,0.36), uDay); { float wh = smoothstep(0.70, 0.84, min(iR.x, min(iR.y, iR.z)))*step(iQ.w, 0.01); vSunC = mix(vSunC, mix(vec3(1.45,1.02,0.78), vec3(1.5,1.48,1.42), uDay)*mix(0.35, 1.0, lowSh), wh*0.8); vAmb += vec3(0.075,0.115,0.175)*wh; }
   vec3 dir = vec3(0.0); vFxC = vec3(0.0); for(int i=0;i<${NL};i++){ vec3 l = fxP[i].xyz - iP.xyz; float d2 = dot(l,l), Rr = fxP[i].w*1.2; if(d2 > Rr*Rr) continue; float k = 1.0 - d2/(Rr*Rr); vec3 e = fxC[i]*k*k/(1.0 + d2*0.0016); vFxC += e; dir += normalize(l + 1e-3)*dot(e, vec3(0.33)); } vec3 fd = mat3(viewMatrix)*(dir/max(length(dir), 1e-4)); fd.xy = R*fd.xy; vec3 fw = fd*fd; vFx = vec4(fd.x > 0.0 ? fw.x : 0.0, fd.x > 0.0 ? 0.0 : fw.x, fd.y > 0.0 ? fw.y : 0.0, fd.y > 0.0 ? 0.0 : fw.y); vFz = fd.z > 0.0 ? fw.z : fw.z*0.3;
   vec3 pl = (viewMatrix*vec4(uPlayer, 1.0)).xyz; float pz = -pl.z; vec2 a = pl.xy/pz*vZ - (viewMatrix*vec4(iP.xyz,1.0)).xy; float inF = 1.0 - smoothstep(pz - 6.0, pz + 14.0, vZ); vPl = inF; vWP = iP.xyz; gl_Position = projectionMatrix*mv; }`;
 const FS = /* glsl */`
@@ -23,7 +23,7 @@ void main(){ vec4 A, B; if(vK < 0.5){ A = mix(texture2D(a0, vU0), texture2D(a0, 
 export class Smoke {
   constructor(books) {
     const N = this.N = LIMITS.smoke, g = this.g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2)), at = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }; this.A = ['iP', 'iQ', 'iR'].map(at); g.instanceCount = 0;
-    const [a, b] = books.rt, u = { a0: { value: a.textures[0] }, a1: { value: a.textures[1] }, b0: { value: b.textures[0] }, b1: { value: b.textures[1] }, tD: { value: null }, near: { value: 1 }, far: { value: 1 }, rs: { value: new THREE.Vector2() }, uHorizon: G.horizon, fxP: G.fxP, fxC: G.fxC, uPlayer: G.player, uSun: { value: new THREE.Vector3(2.35, 0.86, 0.22) } };
+    const [a, b] = books.rt, u = { a0: { value: a.textures[0] }, a1: { value: a.textures[1] }, b0: { value: b.textures[0] }, b1: { value: b.textures[1] }, tD: { value: null }, near: { value: 1 }, far: { value: 1 }, rs: { value: new THREE.Vector2() }, uHorizon: G.horizon, SUND: G.sun, uDay: G.day, fxP: G.fxP, fxC: G.fxC, uPlayer: G.player, uSun: { value: new THREE.Vector3(2.35, 0.86, 0.22) } };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: u, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh); this.scene.userData.u = u;
     this.p = Array.from({ length: N }, () => ({ on: false })); this.head = 0; this.load = 0; this.key = new Uint32Array(N); this.live = 0;
   }

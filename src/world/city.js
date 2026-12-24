@@ -27,6 +27,8 @@ const fragMain = (cell, cut) => /* glsl */`
   vec3 rw = normalize(vWP - cameraPosition); vec3 rl = vec3(rw.x*fB.z + rw.z*fB.w, rw.y, -rw.x*fB.w + rw.z*fB.z); float dist = length(vWP - cameraPosition); float px = clamp(max(length(dFdx(vL)), length(dFdy(vL))), 0.0, 60.0); float st = floor(fC.x + 0.001), sd = fract(fC.x);
   vec2 duv = (fA.xy*0.35 + vWP.xz*0.65)*uDmgR.xy + uDmgR.zw; vec4 dm = texture2D(uDmg, duv); float brk = ${cell ? 'max(dm.g, fChar)' : 'dm.g'}; Surf S;
   ${cell ? 'if(fExt < 0.5) S = wreck(vL, vN0, rl, fA.w, st, sd, px, exp(-max(0.0, uTime - fC.w)*0.10)*smoothstep(0.1, 0.5, fChar)); else' : ''} if(st > 5.5) S = deckS(vL, vN0, fB.xy, st, vL.z + fC.z, px); else if(vN0.y > 0.3) S = roofS(vL, fB.xy, fA.w, st, sd, px, ${cell ? '0.0' : 'fC.y'}); else S = facade(vL, vN0, rl, fB.xy, fA.w, st, sd, fC.z, fract(sd*57.0), brk, px);
+  ${cell ? 'if(fExt > 0.5)' : ''} S.e *= 1.0 - 0.94*uDay;
+  S.a *= 1.0 + uDay*(1.0 - S.m)*smoothstep(0.04, 0.14, dot(S.a, vec3(0.333)))*0.55;
   float so = smoothstep(0.15, 0.75, ${cell ? 'max(dm.r*0.8, fChar)' : 'dm.r*0.8'} + (texture2D(uNoise, vL.xz*0.05 + vL.y*0.04).r - 0.5)*0.5); S.a = mix(S.a, vec3(0.018,0.016,0.015), so*0.8); S.e *= 1.0 - so*0.8*${cell ? 'fExt' : '1.0'}; S.r = mix(S.r, 0.95, so); S.m *= 1.0 - so;
   diffuseColor.rgb = S.a; mR = S.r; mM = S.m; mAO = S.ao; mE = S.e; vec3 T = abs(vN0.x) > abs(vN0.z) ? vec3(-fB.w, 0.0, fB.z) : vec3(fB.z, 0.0, fB.w); mN = mat3(viewMatrix)*(T*S.n.x + vec3(0.0, S.n.y, 0.0)); }`;
 

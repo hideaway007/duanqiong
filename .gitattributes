@@ -1,0 +1,3 @@
+# The packed offline HTML embeds raw bytes. Keep line endings unchanged on all platforms.
+/断穹.html binary
+*.bin binary

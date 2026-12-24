@@ -12,7 +12,7 @@ const _v = new THREE.Vector3(), ORANGE = [1, 0.50, 0.19], BARC = [[2.9, 0.46, 0.
 export class FX {
   constructor(scene, fxScene, books) {
     this.smoke = new Smoke(books); this.warp = new Warp(); this.sparks = new Sparks(fxScene); this.bolts = new Bolts(fxScene); this.shells = new Shells(fxScene); this.trails = new Trails(fxScene); this.smokeTrails = new Trails(this.smoke.scene, this.smoke); this.debris = new Debris(scene, this);
-    this.L = Array.from({ length: NL }, () => ({ t: 1, life: 0, k: 0 })); this.C = Array.from({ length: NC }, () => ({ k: 0 })); this.queue = []; this.fires = []; this.city = this.dmg = this.traffic = this.ocean = this.cam = this.audio = null;
+    this.L = Array.from({ length: NL }, () => ({ t: 1, life: 0, k: 0 })); this.C = Array.from({ length: NC }, () => ({ k: 0 })); this.queue = []; this.fires = []; this.glare = 0; this.city = this.dmg = this.traffic = this.ocean = this.cam = this.audio = null;
   }
   // 延迟触发，跟随游戏时间
   after(t, fn) { this.queue.push({ t, fn }); }
@@ -24,8 +24,8 @@ export class FX {
 
   explosion(p, s, o = {}) {
     const real = s; if (this.cam) s *= 1 + 1.25 * clamp((this.cam.cam.position.distanceTo(p) - 160) / 1100, 0, 1); // 远处爆炸适当放大，保证看得清
-    const S = this.smoke, q = clamp(1.25 - S.live / 1700, 0.28, 1), low = !o.air && p.y < s * 1.3, sea = low && this.sea(p), tint = o.tint;
-    this.sparks.glow(p, s * 2.4, tint || [3.6, 1.7, 0.62], 0.12 + s * 0.002); this.sparks.glow(p, s * 0.9, [10, 7, 4], 0.07); if (s > 13) this.sparks.star(p, s * 5.5, tint || [4.5, 2.7, 1.5], 0.17); this.light(p, o.lc || ORANGE, 9 + s * 1.25, 0.32 + s * 0.016, 40 + s * 8);
+    const S = this.smoke, q = clamp(1.25 - S.live / 1700, 0.28, 1), low = !o.air && p.y < s * 1.3, sea = low && this.sea(p), dim = 1 / (1 + this.glare * 0.55), tint = o.tint ? o.tint.map((v) => v * dim) : null, D = (c) => c.map((v) => v * dim); this.glare += real / 22; // 爆炸越密集，每一次越不刺眼，免得叠成一片白
+    this.sparks.glow(p, s * 2.4, tint || D([3.6, 1.7, 0.62]), 0.12 + s * 0.002); this.sparks.glow(p, s * 0.9, D([10, 7, 4]), 0.07); if (s > 13) this.sparks.star(p, s * 5.5, tint || D([4.5, 2.7, 1.5]), 0.17); this.light(p, o.lc || ORANGE, (9 + s * 1.25) * dim, 0.32 + s * 0.016, 40 + s * 8);
     const n = Math.max(2, Math.round(clamp(2 + s * 0.24, 3, 13) * q)); for (let i = 0; i < n; i++) { const a = rand(TAU), e = Math.asin(rand(low ? -0.15 : -0.8, 1)), c = Math.cos(e), v = s * rand(0.5, 2.0), x = Math.cos(a) * c, y = Math.sin(e), z = Math.sin(a) * c; S.add(p.x + x * s * 0.14, p.y + y * s * 0.14, p.z + z * s * 0.14, x * v, y * v, z * v, { life: rand(0.75, 1.25) * (0.75 + s * 0.028), s0: s * 0.22, s1: s * rand(0.62, 1.0), heat: rand(0.95, 1.2), c: FIRE, drag: 3.1, rise: 2 + s * 0.14, f1: 0.94 }); }
     for (let i = 0; i < n * 0.55; i++) { const a = rand(TAU), v = s * rand(0.25, 0.8); S.add(p.x + rand(-s, s) * 0.3, p.y + rand(0, s) * 0.35, p.z + rand(-s, s) * 0.3, Math.cos(a) * v, rand(0.3, 1.1) * s, Math.sin(a) * v, { life: rand(1.8, 3.4) * (0.75 + s * 0.016), s0: s * 0.32, s1: s * rand(0.85, 1.35), heat: 0.62, a: 0.92, c: SOOT, drag: 1.9, rise: 4 + s * 0.11, f0: 0.22, f1: 0.86, delay: 0.05 }); }
     const m = Math.round(clamp(8 + s * 0.9, 8, 54) * q); for (let i = 0; i < m; i++) { const a = rand(TAU), e = Math.asin(rand(-0.3, 1)), c = Math.cos(e), v = s * rand(1.6, 7) + 16; this.sparks.add(p.x, p.y, p.z, Math.cos(a) * c * v, Math.sin(e) * v, Math.sin(a) * c * v, rand(0.35, 1.25), rand(0.07, 0.20) * (1 + s * 0.012), 0.035, 1.5, 26, 11, 4.6, 1.2); }
@@ -38,7 +38,7 @@ export class FX {
   // 重型爆轰：火球、马赫环、贴地尘墙、蘑菇云
   bigBlast(p, R, o = {}) {
     if (this.cam) R *= 1 + 0.35 * clamp((this.cam.cam.position.distanceTo(p) - 500) / 1200, 0, 1);
-    const S = this.smoke, g = Math.max(2, p.y), sea = this.sea(p); this.sparks.glow(p, R * 4, [7, 4, 2], 0.42, 0.2); this.sparks.star(p, R * 14, [4, 3, 2.6], 0.5); this.light(p, [1, 0.62, 0.32], 95, 2.4, R * 13); _v.set(p.x, p.y + R * 0.8, p.z); this.light(_v, [1, 0.42, 0.14], 60, 3.6, R * 9);
+    const S = this.smoke, g = Math.max(2, p.y), sea = this.sea(p); const near = this.cam ? clamp((this.cam.cam.position.distanceTo(p) - 120) / 480, 0, 1) : 1, H = (0.42 + 0.58 * near) / (1 + this.glare * 0.12); this.glare += 1.5; this.sparks.glow(p, R * 4, [7 * H, 4 * H, 2 * H], 0.42, 0.2); this.sparks.star(p, R * 14, [4 * H, 3 * H, 2.6 * H], 0.5); this.light(p, [1, 0.62, 0.32], 95 * H, 2.4, R * 13); _v.set(p.x, p.y + R * 0.8, p.z); this.light(_v, [1, 0.42, 0.14], 60 * H, 3.6, R * 9);
     this.warp.shock(p, R * 0.3, R * 7.5, 1.6, 0.040, 0.14); this.warp.shock(p, R * 0.2, R * 4, 1.0, 0.02, 0.22, 0.09); if (o.shell) this.shells.spawn(p, R * 0.2, R * 1.9, 0.75, o.shell);
     for (let i = 0; i < 34; i++) { const a = rand(TAU), e = Math.asin(rand(-0.1, 1)), c = Math.cos(e), v = R * rand(0.6, 2.6); S.add(p.x, g, p.z, Math.cos(a) * c * v, Math.sin(e) * v, Math.sin(a) * c * v, { pri: 1, life: rand(1.6, 2.9), s0: R * 0.20, s1: R * rand(0.55, 0.95), heat: rand(1.05, 1.3), c: FIRE, drag: 2.7, rise: R * 0.16, f1: 0.92 }); }
     // 低空冷凝环与一圈圈向外滚动的尘墙
@@ -77,6 +77,7 @@ export class FX {
   groundHit(p, r) { this.ring(p, r * 0.7, 10, 2.2); this.dust(p, r * 0.5, 3); this.cam?.shakeAt(p, 0.35); this.dmg?.stamp(p.x, p.z, r, 0.4, 0.6, 0.8, 0); this.sound(p, () => this.audio.crunch(p, 1)); }
 
   update(dt, cam) {
+    this.glare *= Math.exp(-2.6 * dt);
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if ((q.t -= dt) <= 0) { this.queue.splice(i, 1); q.fn(); } }
     this.L.forEach((l, i) => { if (l.k > 0) { l.t += dt; const u = 1 - l.t / l.life; l.k = u > 0 ? l.p * u * u : 0; } if (l.k > 0) { G.fxP.value[i].set(l.x, l.y, l.z, l.R); G.fxC.value[i].set(l.c[0] * l.k, l.c[1] * l.k, l.c[2] * l.k); } else { G.fxP.value[i].w = 0; G.fxC.value[i].set(0, 0, 0); } });
     this.C.forEach((c, i) => { if (c.k > 0.01) { G.capC.value[i].set(c.c[0] * c.k, c.c[1] * c.k, c.c[2] * c.k); c.k *= Math.exp(-dt * 11); } else { c.k = 0; G.capA.value[i].w = 0; } });

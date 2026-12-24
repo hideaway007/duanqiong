@@ -1,19 +1,10 @@
-// 解码打包好的东京地图，并把道路、铁路折线还原成米制坐标。
-import url from '../data/tokyo.bin';
+// 东京地图：数据由后台线程解开（src/gen/map.js），这里补上坐标换算和栅格查询。
 import { MIRROR } from '../config.js';
+import { models } from '../gen/pool.js';
 
 export async function loadMap() {
-  const res = await (window.dqBoot?.take('tokyo') ?? fetch(url));
-  const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const S = {};
-  for (const k in head.s) { S[k] = new Uint8Array(buf, o, head.s[k][1]); o += head.s[k][1]; }
-  const u16 = (a) => { const N = a.length / 2, r = new Uint16Array(N); for (let i = 0; i < N; i++) r[i] = a[i] | (a[N + i] << 8); return r; };
-  const { HX, HZ } = head, M = { ...head, wat: S.wat, grn: S.grn, far: S.far };
-  const bx = u16(S.bx), bz = u16(S.bz), bw = u16(S.bw), bd = u16(S.bd), bh = u16(S.bh); M.b = { n: head.nb, x: Float32Array.from(bx, (v) => v / 65535 * 2 * HX - HX), z: Float32Array.from(bz, (v) => v / 65535 * 2 * HZ - HZ), w: Float32Array.from(bw, (v) => v / 10), d: Float32Array.from(bd, (v) => v / 10), r: Float32Array.from(S.br, (v) => v / 256 * Math.PI / 2), h: Float32Array.from(bh, (v) => v / 10) };
-  M.masks = new Map(); for (let i = 0, p = 0; i < S.mi.length; i += 3) { const id = S.mi[i] | (S.mi[i + 1] << 8) | (S.mi[i + 2] << 16), nx = S.mb[p++], nz = S.mb[p++], rows = []; for (let k = 0; k < nz; k++) { rows.push(S.mb[p] | (S.mb[p + 1] << 8)); p += 2; } M.masks.set(id, { nx, nz, rows }); }
-  const lines = (k) => { const c = S[k + 'c'], m = S[k + 'm'], b = S[k + 'p'], out = []; let p = 0; const rd = () => { let v = 0, s = 0, q; do { q = b[p++]; v |= (q & 127) << s; s += 7; } while (q & 128); return (v >>> 1) ^ -(v & 1); }; for (let i = 0; i < m.length; i++) { const N = c[i * 2] | (c[i * 2 + 1] << 8), l = new Float32Array(N * 2); let x = 0, z = 0; for (let j = 0; j < N; j++) { x += rd(); z += rd(); l[j * 2] = x / 5; l[j * 2 + 1] = z / 5; } out.push({ m: m[i], l }); } return out; };
-  M.roads = lines('r').map((r) => ({ l: r.l, w: r.m & 7, e: (r.m >> 3) & 1, W: 20 + (r.m >> 5) * 5 })); M.rails = lines('t').map((r) => ({ l: r.l, e: r.m & 1, w: 8 }));
-  const la = head.lat0 * Math.PI / 180, C = 40075016.686 * Math.cos(la), v0 = 0.5 - Math.log((1 + Math.sin(la)) / (1 - Math.sin(la))) / (4 * Math.PI), CX = 58210 / 65536;
+  const M = await models().tokyo, { HX, HZ } = M;
+  const la = M.lat0 * Math.PI / 180, C = 40075016.686 * Math.cos(la), v0 = 0.5 - Math.log((1 + Math.sin(la)) / (1 - Math.sin(la))) / (4 * Math.PI), CX = 58210 / 65536;
   M.ll = (lon, lat) => { const s = Math.sin(lat * Math.PI / 180); return [((lon + 180) / 360 - CX) * C, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) - v0) * C]; };
   M.X = HX + MIRROR; M.Z = HZ + MIRROR;
   // 栅格查询（越界处镜像）

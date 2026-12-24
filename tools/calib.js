@@ -1,0 +1,12 @@
+// 伤害标定：三台机体每一招蓄满后对着一头站着不动的巨兽放一次，统计命中次数、原始伤害和实际扣的血。改了招式的命中方式后跑一遍，再改 rules.js 里的 h。
+// 用法：MECH=0 [TRACK=0] [D=240] node tools/shot.mjs index.html cal tools/calib.js
+const mech = +(process.env.MECH ?? 0), track = process.env.TRACK !== '0', dist = +(process.env.D ?? 240), who = process.env.WHO || 'horn';
+const r = await p.evaluate(([mech, track, dist, who]) => {
+  const g = __game, I = g.input, out = []; g.manual = true; I.fake = true; document.querySelector('#load').style.display = 'none'; g.pend = 'run'; g.begin(); const st = g.combat; g.player.setMech(mech); g.hud.mech(); const S = [['missile', 'M2', 1.0], ['wave', 'KeyQ', 1.1], ['cannon', 'KeyE', 1.5], ['meteor', 'KeyG', 0.05], ['ult', 'KeyF', 0.05]], s = g.run.sites.find((q) => q.beast === who) , b = s.b; g.run.crit = () => [false, 1];
+  Object.defineProperty(g.world, 'x', { value: 0 }); import('/src/config.js').then((m) => { m.settings.track = track; });
+  return import('/src/config.js').then((m) => { m.settings.track = track; for (const [k, key, hold] of S) {
+    g.rebuild(true); s.nests.forEach((n) => n.off()); g.targets.list.forEach((t) => { if (!t.own) { t.on = false; t.wait = 1e9; } }); b.place(s.x, s.z, 0, 0.8); b.shield = false; b.state = 'fight'; b.max = b.hp = 1e6; if (who === 'crown') { b.alt = 130; b.hov = 1; } let raw = 0, n = 0, real = 0; const od = b.damage.bind(b), take = b.soak.take.bind(b.soak); b.soak.take = (by, d) => { if (by === k) { raw += d / (st.hs[by] ?? 1); n++; } const v = take(by, d); if (by === k) real += v; return v; };
+    const a = 0.8, P = g.player.pos; P.set(s.x + Math.sin(a) * dist, 110, s.z + Math.cos(a) * dist); g.player.vel.set(0, 0, 0); g.rig.focus.copy(P); for (const q in st.cd) st.cd[q] = 0; g.style.energy = 100; const aim = () => { const c = b.parts[0].p, o = g.rig.pos; g.rig.yaw = Math.atan2(c.x - o.x, c.z - o.z); g.rig.pitch = Math.atan2(c.y - o.y, Math.hypot(c.x - o.x, c.z - o.z)); }; const step = (t) => { for (let i = 0; i < t * 60; i++) { b.cool = 99; b.modeT = 99; b.pos.set(s.x, 0, s.z); aim(); g.run.inv = 9; if (!g.city.budget) ; g.step(1 / 60); } };
+    step(0.8); I.press(key); step(hold); I.release(key); step(k === 'ult' ? 11 : 7); const SK = st.hs[k]; out.push(`${k.padEnd(8)} 命中 ${String(n).padStart(4)} 次 原始 ${raw.toFixed(0).padStart(6)} 换算 h=${SK} 实际 ${real.toFixed(0)}`); } return out.join('\n'); });
+}, [mech, track, dist, who]);
+console.log(`机体 ${mech} 跟踪 ${track} 距离 ${dist} 对 ${who}\n` + r);

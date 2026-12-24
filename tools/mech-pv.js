@@ -1,0 +1,2 @@
+// 配合 mech-preview.html：S="hover:front,back,bust|jet:jetb" 每段一张图，写成 姿态[/动作]:视角列表
+const segs = (process.env.S || 'hover:front,side,back,bust,bustback,legs').split('|'); for (const [i, s] of segs.entries()) { const [po, v] = s.split(':'), [a, b] = po.split('/'); console.log(s, await p.evaluate(([a, b, v, o]) => shoot(v, a, b || null, o), [a, b, v.split(','), JSON.parse(process.env.O || '{}')])); await snap(process.env.TAG ? process.env.TAG + (i || '') : String(i)); }

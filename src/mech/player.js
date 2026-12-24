@@ -7,6 +7,7 @@ import { XUAN } from './xuan.js';
 import { LIU } from './liu.js';
 import { BAI } from './bai.js';
 import { Poser } from './pose.js';
+import { forged } from './forge.js';
 import { Flames } from '../fx/light.js';
 import { G } from '../gfx/core.js';
 
@@ -19,7 +20,7 @@ export const MECHS = [XUAN, LIU, BAI];
 
 export class Player {
   constructor(scene, fxScene, fx, city) {
-    this.fx = fx; this.city = city; this.mechs = MECHS.map((d) => { const m = assemble(scene, d); m.poser = new Poser(m.allBones, d.poses); m.show(false); return m; }); this.flames = new Flames(fxScene, Math.max(...MECHS.map((d) => d.noz.length)));
+    this.fx = fx; this.city = city; this.mechs = MECHS.map((d) => { const m = assemble(scene, d, d.forged ? forged(d.id) : null); m.poser = new Poser(m.allBones, d.poses); m.show(false); return m; }); this.flames = new Flames(fxScene, Math.max(...MECHS.map((d) => d.noz.length)));
     this.pos = new THREE.Vector3(0, 60, 0); this.vel = new THREE.Vector3(); this.yaw = 0.5; this.grounded = false; this.boostK = 0; this.boosting = false; this.dashT = 0; this.bank = 0; this.lean = 0; this.roll = 0; this.spin = 0;
     this.phase = 0; this.jumpT = 0; this.landT = 0; this.air = 1; this.bob = 0; this.thrust = 0; this.brakeT = 0; this.moveL = new THREE.Vector3(); this.throttle = { main: 0, leg: 0, side: 0, front: 0, back: 0, wing: 0, jet: 0, core: 0 }; this.jetK = 0; this.wk = 0; this.twirl = 0; this.glt = 0; this.lit = 0;
     this.action = null; this.stiff = 90; this.locked = false; this.offs = { gun: 0, rifle: 0 }; this.boostT = 0; this.cruise = FLY.boost; this.hot = 0; this.aimDir = new THREE.Vector3(0, 0, 1); this.smashCool = 0; this.wingHide = 0; this.squash = 0;
@@ -38,7 +39,7 @@ export class Player {
     // ---- 输入 → 期望速度 ----
     let ix = 0, iz = 0, iy = 0, boost = false;
     if (inp) {
-      ix = (inp.held('KeyA') ? 1 : 0) - (inp.held('KeyD') ? 1 : 0); iz = (inp.held('KeyW') ? 1 : 0) - (inp.held('KeyS') ? 1 : 0);
+      ix = (inp.held('KeyA') ? 1 : 0) - (inp.held('KeyD') ? 1 : 0); iz = (inp.held('KeyW') ? 1 : 0) - (inp.held('KeyS') ? 1 : 0); if (inp.stick) { ix -= inp.stick.x; iz -= inp.stick.y; }
       iy = (inp.held('Space') ? 1 : 0) - (inp.held('KeyC') ? 1 : 0); boost = inp.held('ShiftLeft') || inp.held('ShiftRight');
     }
     const cy = rig.yaw; _f.set(Math.sin(cy), 0, Math.cos(cy)); _r.set(Math.cos(cy), 0, -Math.sin(cy)); // _r 指向机体左侧
@@ -194,7 +195,7 @@ export class Player {
       root.position.y -= (lo - this.pos.y) * g; root.updateMatrixWorld(true);
     }
     this.thrusters(dt, moving, up, dn, fw, lf, brake, a);
-    this.hot = damp(this.hot, a?.hot ?? 0, 8, dt); { const U = this.mech.uniforms; U.uHot.value.set(...this.def.hot).multiplyScalar(this.hot * 0.40); U.uGlow.value = this.def.glow + bk * 3 + this.hot * 6 + this.lit * 5 + Math.sin(this.bob * 3) * 0.4; U.uGlt.value = this.glt; U.uLit.value = this.lit * 0.42; this.boneWorld('chest', 0, 2.1, -2.0, _v); U.uCore.value.set(_v.x, _v.y, _v.z, 0.25 + this.hot * 4 + this.lit * 4 + bk * 1.2); G.eng.value.set(_v.x, _v.y, _v.z, (this.air * (1.2 + this.thrust * 1.2) + bk * 4 + this.lit * 5)); }
+    this.hot = damp(this.hot, a?.hot ?? 0, 8, dt); { const U = this.mech.uniforms; U.uHot.value.set(...this.def.hot).multiplyScalar(this.hot * 0.40); U.uGlow.value = this.def.glow + bk * 3 + this.hot * 6 + this.lit * 5 + Math.sin(this.bob * 3) * 0.4; U.uGlt.value = this.glt; U.uSway.value = clamp(this.vel.length() / 150, 0, 1); U.uLit.value = this.lit * 0.42; this.boneWorld('chest', 0, 2.1, -2.0, _v); U.uCore.value.set(_v.x, _v.y, _v.z, 0.25 + this.hot * 4 + this.lit * 4 + bk * 1.2); G.eng.value.set(_v.x, _v.y, _v.z, (this.air * (1.2 + this.thrust * 1.2) + bk * 4 + this.lit * 5)); }
   }
 
   thrusters(dt, moving, up, dn, fw, lf, brake, a) {

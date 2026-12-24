@@ -1,0 +1,13 @@
+// 核对裁剪有没有改坏着色器：两个成品各跑一遍，取显卡驱动实际收到的着色器（预处理之后），逐个比对。
+// 用法：FULL=1 node tools/mini/build.mjs dist/full.html && node tools/mini/build.mjs dist/mini.html && node tools/mini/shaders.mjs dist/full.html dist/mini.html
+import { launch } from '../browser.mjs'; import { resolve } from 'node:path';
+const [A, B] = process.argv.slice(2), b = await launch();
+async function grab(f) {
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }), E = []; p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) E.push(m.text().slice(0, 300)); }); p.on('pageerror', (e) => E.push('异常 ' + e.message));
+  await p.addInitScript(() => { const L = window.__sh = [], G = WebGL2RenderingContext.prototype, c = G.compileShader, s = G.shaderSource, src = new WeakMap(); G.shaderSource = function (h, t) { src.set(h, t); return s.call(this, h, t); }; G.compileShader = function (h) { c.call(this, h); const t = src.get(h); L.push({ n: (/#define SHADER_NAME (\S+)/.exec(t) || [])[1] || '?', k: this.getShaderParameter(h, this.SHADER_TYPE) === this.VERTEX_SHADER ? '顶点' : '片元', ok: this.getShaderParameter(h, this.COMPILE_STATUS), log: (this.getShaderInfoLog(h) || '').slice(0, 200), t: this.getExtension('WEBGL_debug_shaders').getTranslatedShaderSource(h), len: t.length }); }; });
+  await p.goto('file://' + encodeURI(resolve(f))); await p.waitForFunction('window.ready === true', null, { timeout: 40000 }); await p.evaluate(() => __game.start('free')); await p.waitForTimeout(2500);
+  const r = await p.evaluate(() => window.__sh); await p.close(); return { r, E };
+}
+const [x, y] = [await grab(A), await grab(B)]; await b.close(); for (const [n, q] of [[A, x], [B, y]]) console.log(n, '着色器', q.r.length, '编译失败', q.r.filter((s) => !s.ok).length, '源码', (q.r.reduce((a, s) => a + s.len, 0) / 1024 | 0) + 'K', '报错', q.E.length, [...new Set(q.E)].slice(0, 3).join(' / '));
+const norm = (t) => t.replace(/^#line.*$/gm, '').replace(/\s+/g, ' '), pool = new Map(); for (const s of y.r) { const k = norm(s.t); pool.set(k, (pool.get(k) || 0) + 1); } const miss = x.r.filter((s) => { const k = norm(s.t), c = pool.get(k); if (!c) return true; pool.set(k, c - 1); return false; }), extra = [...pool].filter(([, c]) => c > 0);
+console.log('两边一致', x.r.length - miss.length, '只在前者', miss.length, '只在后者', extra.reduce((a, [, c]) => a + c, 0)); for (const s of miss.slice(0, 12)) { const k = norm(s.t), e = extra.map(([q]) => q).sort((p, q) => Math.abs(p.length - k.length) - Math.abs(q.length - k.length))[0] || ''; let i = 0; while (i < k.length && k[i] === e[i]) i++; console.log('·', s.n, s.k, k.length, '最接近', e.length, '从', i, '起不同：', k.slice(i - 40, i + 90), ' ⇔ ', e.slice(i - 40, i + 90)); }
