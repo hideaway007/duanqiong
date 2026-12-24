@@ -16,6 +16,13 @@ const paths = {
 };
 export const icon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
 const aimKeys = new Set(['M0', 'M2', 'KeyQ', 'KeyE']);
+const altitude = (key, arrow, text) => `
+  <div class="pitch" data-k="${key}" aria-label="${text === '升' ? '上升' : '下降'}">
+    <svg class="wedge" viewBox="0 0 74 78" aria-hidden="true">
+      <path d="M26 3H66Q72 3 72 9A104 104 0 0 1 41 74Q37 78 33 74L6 46Q1 41 6 36A54 54 0 0 0 21 8Q22 3 26 3Z" />
+    </svg>
+    <span>${icon(arrow)}${text}</span>
+  </div>`;
 function center(el) {
   const r = el.getBoundingClientRect();
   return view.at({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
@@ -25,18 +32,16 @@ export class Touch {
   constructor(game) {
     this.g = game; this.I = game.input; this.F = new Map(); this.n = new Map(); this.late = new Set();
     $('#hud').insertAdjacentHTML('beforeend', `
-      <div id="stick">${icon('up')}<i></i></div>
-      <div id="tb">
-        <div data-k="TouchDash">${icon('dash')}急闪</div>
-        <div data-k="Space" aria-label="上升">${icon('up')}升</div>
-        <div data-k="KeyC" aria-label="下降">${icon('down')}降</div>
+      <div id="stick">${icon('up')}<i></i>
+        <div class="rim">${altitude('Space','up','升')}${altitude('KeyC','down','降')}</div>
       </div>
+      <div id="tb"><div data-k="TouchDash" aria-label="急闪">${icon('dash')}急闪</div></div>
       <div id="next" data-k="Tab" aria-label="切换目标">${icon('next')}换目标</div>
       <div id="halt" data-a="halt" aria-label="暂停"><i></i><i></i></div>`);
     $('#track').hidden = true;
     this.stick = $('#stick'); this.knob = $('#stick i'); this.dash = $('[data-k="TouchDash"]');
     this.up = $('[data-k="Space"]'); this.downKey = $('[data-k="KeyC"]');
-    $('#title .go').insertAdjacentHTML('afterend', '<p class="pilot">左手推杆移动，推到底加速　·　右手滑动瞄准，按住连射</p>');
+    $('#title .go').insertAdjacentHTML('afterend', '<p class="pilot">左杆前推加速，滑入外圈升降　·　右手滑动瞄准，按住连射</p>');
     const b = document.createElement('button'); b.id = 'fix'; b.className = 'ghost'; b.textContent = '重建城市';
     b.onclick = () => { game.rebuild(); game.start(); }; $('#pause .go').append(b);
     const on = (t, f) => addEventListener(t, f, { passive: false });
@@ -95,7 +100,7 @@ export class Touch {
     f.stick = true;
     const s = this.stick, [cx, cy] = center(s), r = f.r = s.offsetWidth / 2;
     f.bx = Math.max(r, Math.min(x, view.w * 0.42 - r));
-    f.by = Math.min(view.h - r, Math.max(r, y));
+    f.by = Math.min(view.h - r * 1.56, Math.max(r * 1.56, y));
     s.style.transform = `translate(${f.bx - cx}px, ${f.by - cy}px)`;
     s.classList.add('on'); this.steer(f, x, y);
   }
@@ -111,6 +116,20 @@ export class Touch {
   }
   steer(f, x, y) {
     const dx = x - f.bx, dy = y - f.by, l = Math.hypot(dx, dy), r = f.r;
+    // 进入右侧弧区后沿用原方向和加速，回到内圈再接管方向。正右留出平移通道。
+    // 只在拖动中进入，避免靠屏幕边沿落指时因圆心受限而误触。
+    if (f.rim && (l < r * 0.99 || dx < Math.abs(dy) * 0.68)) {
+      this.key(f, null);
+      f.rim = false;
+    }
+    if (!f.rim && (x !== f.x || y !== f.y) && l >= 1.21 * r && l <= 2.15 * r &&
+        dx > Math.abs(dy) && Math.abs(dy) > 0.25 * r) {
+      f.rim = true;
+    }
+    if (f.rim) {
+      this.key(f, dy < -0.15 * r ? this.up : dy > 0.15 * r ? this.downKey : null);
+      return;
+    }
     const m = l ? Math.min(1, Math.max(0, (l / r - 0.11) / 0.65)) / l : 0;
     const c = l > r ? r / l : 1, fast = -dy > Math.abs(dx) * 0.68 && l > r * (f.fast ? 0.62 : 0.82);
     this.I.stick = { x: dx * m, y: dy * m };

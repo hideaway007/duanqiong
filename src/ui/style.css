@@ -66,7 +66,7 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #hud [data-k] > *, #halt > * { pointer-events: none; }
   #hud [data-k], #halt { touch-action: none; }
   #hud [data-k] svg { display: block; width: 23px; height: 23px; filter: drop-shadow(0 1px 2px #04162ac9); }
-  /* 右手按键围绕普攻。外侧留给升降，两键之间滑动时经过悬停区。 */
+  /* 急闪与锁定并排，位于右手技能扇区的左下缘。 */
   #arms { left: auto; right: var(--r); bottom: var(--b); width: 256px; height: 202px; display: block; transform: scale(var(--k)); transform-origin: 100% 100%; }
   #arms div, #tb div, #halt { position: absolute; display: grid; place-content: center; justify-items: center; padding: 0; gap: 2px; width: 54px; height: 54px; border-radius: 50%; color: #f3fbff; background: var(--glass); box-shadow: 0 2px 8px #0003, inset 0 0 0 1.3px #d4f6ff9c, inset 0 0 14px #68d6ff25; font: 700 12px/1 var(--sans); }
   #arms div { --edge: #b0e6f7a6; overflow: visible; }
@@ -86,22 +86,46 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #arms .charging i { --edge: #ffe298; inset: -3px; }
   #arms div.count svg, #arms div.count b { opacity: .16; }
   #arms div.count u { font-size: 21px; color: #fff; }
-  #hud #arms .down, #hud #tb .down, #hud #arms .full, #hud #next.down { background: #116b89ed; box-shadow: 0 0 12px #65eaff77, inset 0 0 0 2px #aefaff; }
+  #hud #arms .down, #hud #arms .full, #hud #next.down { background: #116b89ed; box-shadow: 0 0 12px #65eaff77, inset 0 0 0 2px #aefaff; }
   #hud #arms .full { box-shadow: 0 0 18px #ffc666b0, inset 0 0 0 2px #fff2b7; }
-  #tb div { transform: scale(var(--k)); transform-origin: 100% 100%; }
-  #tb div:first-child { transform-origin: 0 100%; width: 58px; height: 58px; left: calc(var(--l) + 148px * var(--k)); bottom: calc(var(--b) + 52px * var(--k)); color: #d0fbff; }
-  #tb .cool { opacity: .55; }
-  #tb div:nth-child(n+2) { right: var(--r); width: 46px; height: 55px; color: #dafaff; }
-  #tb div:nth-child(2) { bottom: calc(var(--b) + 70px * var(--k)); border-radius: 24px 24px 9px 9px; }
-  #tb div:nth-child(3) { bottom: calc(var(--b) + 9px * var(--k)); border-radius: 9px 9px 24px 24px; }
+  #tb div {
+    transform: scale(var(--k)); transform-origin: 100% 100%; width: 60px; height: 60px;
+    right: calc(var(--r) + 209px * var(--k)); bottom: calc(var(--b) + 9px * var(--k));
+    color: #361802; text-shadow: 0 1px 0 #fff3cb7a; font-size: 13px; font-weight: 800;
+    background: linear-gradient(155deg, #ffe48a 2%, #ffb63a 40%, #ff7820 88%);
+    box-shadow: 0 2px 7px #210d04aa, 0 0 13px #ff882868, inset 0 0 0 2px #fff1bf, inset 0 -4px 0 #c4471266;
+  }
+  #hud #tb div svg { width: 27px; height: 24px; stroke-width: 2.3; filter: none; }
+  #tb div.cool { color: #ffca83; background: #371e12cb; box-shadow: inset 0 0 0 2px #fcad5ca6; text-shadow: none; }
+  #hud #tb div.down { background: #fff2b3; color: #6d2003; box-shadow: 0 0 18px #ff9245ca, inset 0 0 0 3px #fff; }
   /* 摇杆以落指点为圆心。加速开始后用金色标记，松手后回到原位。 */
   #stick { position: absolute; left: calc(var(--l) + 22px * var(--k)); bottom: calc(var(--b) + 27px * var(--k)); width: calc(100px * var(--k)); height: calc(100px * var(--k)); border-radius: 50%; color: #c2f7ff; background: radial-gradient(circle,#07142542 45%,#10233880 70%); box-shadow: inset 0 0 0 1.5px #e5f6ffc2,0 2px 10px #00142350; }
   #stick::before { content: ""; position: absolute; inset: 12%; border: 1px dashed #d0f7ff7a; border-radius: 50%; }
-  #stick svg { width: 24px; height: 24px; position: absolute; left: calc(50% - 12px); top: -18px; filter: drop-shadow(0 1px 3px #000); }
+  #stick > svg { width: 24px; height: 24px; position: absolute; left: calc(50% - 12px); top: -18px; filter: drop-shadow(0 1px 3px #000); }
   #stick i { position: absolute; inset: 28%; border-radius: 50%; background: linear-gradient(140deg,#d9f7ffe6,#81cee0bd); box-shadow: 0 2px 8px #0006, inset 0 0 0 1.5px #fff9; }
   #stick.on { background: #07334f99; }
   #stick.fast { color: #ffcb73; box-shadow: inset 0 0 0 2px currentColor, 0 0 12px #ffb36b7a; }
   #stick.fast i { background: #ffcb73; }
+  /* 两个弧区随摇杆一起移动。上下镜像，文字保持正向，内侧不占用摇杆触区。 */
+  #stick .rim { position:absolute; left:50%; top:50%; transform:scale(var(--k)); transform-origin:0 0; }
+  #stick .pitch {
+    position:absolute; left:32px; top:0; width:74px; height:78px; color:#e4fcff;
+    --sector:polygon(29% 1%,100% 1%,97% 31%,88% 56%,74% 81%,53% 100%,43% 100%,1% 53%,16% 36%,25% 20%);
+    -webkit-clip-path:var(--sector); clip-path:var(--sector);
+  }
+  #stick .pitch:first-child { transform:scaleY(-1); transform-origin:50% 0; }
+  #hud #stick .pitch .wedge {
+    width:100%; height:100%; fill:#0b2236d9; stroke:#a3ebffc9; stroke-width:1.5; filter:none;
+  }
+  #stick .pitch span {
+    position:absolute; left:26px; top:12px; width:28px; height:38px;
+    display:flex; flex-direction:column-reverse; justify-content:center; align-items:center;
+    font:700 13px/1.1 var(--sans); text-shadow:0 1px 3px #000;
+  }
+  #hud #stick .pitch span svg { width:22px; height:20px; stroke-width:2.2; color:#82eaff; }
+  #stick .pitch:first-child span { transform:scaleY(-1); flex-direction:column; }
+  #hud #stick .pitch.down .wedge { fill:#68e4ff; stroke:#edffff; stroke-width:3; }
+  #hud #stick .pitch.down span, #hud #stick .pitch.down span svg { color:#03243d; text-shadow:none; filter:none; }
   /* 地图和飞行数据靠左，中央留给准星与任务。 */
   #place { left: calc(var(--l) + 74px); top: 11px; }
   #place b { font-size: 17px; } #place span, #track span { display: none; }
