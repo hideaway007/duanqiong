@@ -53,14 +53,12 @@
 </div>
 <div id="fatal" class="off"></div>
 <script>(function boot(files, worker, main, revision) {
-  const mobile = document.documentElement.hasAttribute('data-mobile') || matchMedia('(pointer: coarse)').matches;
-  const mirror = mobile && location.hostname === 'hideaway007.github.io' && location.pathname.startsWith('/duanqiong/');
+  const mirror = location.hostname === 'hideaway007.github.io' && location.pathname.startsWith('/duanqiong/');
   const preferCDN = mirror && new URLSearchParams(location.search).get('cdn') === '1';
   const url = (file, cdn) => cdn ? 'https://cdn.jsdelivr.net/gh/hideaway007/duanqiong@gh-pages/' + file.path.slice(2) : file.path;
-  if (mobile) files.worker = worker;
   const text = document.querySelector('#load p');
   const bar = document.querySelector('#load i');
-  const total = Object.values(files).reduce((sum, file) => sum + file.size, 0);
+  const total = worker.size + main.size + Object.values(files).reduce((sum, file) => sum + file.size, 0);
   const tasks = {};
   let loaded = 0, stage = 0, failed = false, pending = false;
   function update() {
@@ -85,7 +83,7 @@
     text.textContent = '连接中断，请重试';
     text.after(retry);
   }
-  async function download(file) {
+  async function download(file, preferred, winner) {
     const controller = new AbortController();
     const { size, integrity } = file;
     let progress = 0, timer;
@@ -105,42 +103,53 @@
         if (offset > progress) { loaded += offset - progress; progress = offset; update(); }
       }
       if (offset !== size) throw new Error('资源下载不完整');
-      return data;
+      return { data, cdn };
     }
     if (!mirror) return read(false);
-    let release;
-    const backup = new Promise(resolve => { release = resolve; timer = setTimeout(resolve, 1200); });
-    const primary = read(preferCDN).catch(error => { release(); throw error; });
-    try { return await Promise.any([primary, backup.then(() => read(!preferCDN))]); }
+    try {
+      if (preferred === undefined) return await Promise.any([read(false), read(true)]);
+      // 首选线路超时、失败或测速结果晚到时，立即让另一条线路接力。每个文件只采用一份。
+      let release;
+      const backup = new Promise(resolve => { release = resolve; timer = setTimeout(resolve, 900); });
+      winner?.then(cdn => { if (cdn !== preferred) release(); });
+      const primary = read(preferred).catch(error => { release(); throw error; });
+      return await Promise.any([primary, backup.then(() => read(!preferred))]);
+    }
     finally { clearTimeout(timer); controller.abort(); }
   }
+  const scriptURL = data => URL.createObjectURL(new Blob([data], { type: 'text/javascript' }));
+  function failedDownload(error) { console.error(error); fail(); return null; }
+  // 让两站并行发送最小的必需文件，直接复用先完成校验的那一份。旧 ?cdn=1 链接仍可用。
+  const probe = download(worker, preferCDN ? true : undefined).catch(failedDownload);
+  const winner = probe.then(result => result?.cdn ?? false);
+  // 弱网下不串行等待整个 Worker。其余文件最多等 200 ms，测速结果出来后仍能切换。
+  const route = mirror && !preferCDN
+    ? Promise.race([winner, new Promise(resolve => setTimeout(() => resolve(false), 200))])
+    : Promise.resolve(preferCDN);
+  const get = file => route.then(cdn => download(file, cdn, winner)).catch(failedDownload);
   window.dqBoot = {
     revision,
+    worker: probe.then(result => result && scriptURL(result.data)),
     async take(key) {
       const response = await tasks[key];
       delete tasks[key];
       if (!response) throw new Error('资源下载失败，请刷新重试');
-      return new Response(response);
+      return new Response(response.data);
     },
     step(k) { stage = k; update(); }
   };
-  for (const [name, file] of Object.entries(files)) {
-    const task = download(file).catch(error => { console.error(error); fail(); return null; });
-    if (name === 'worker') window.dqBoot.worker = task.then(bytes =>
-      bytes ? URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' })) : file.path);
-    else tasks[name] = task;
-  }
-  function start(cdn, fallback) {
+  for (const [name, file] of Object.entries(files)) tasks[name] = get(file);
+  // 主脚本也参与选路。等下载和校验成功再挂载，避免两条线路分别启动一次游戏。
+  Promise.all([get(main), probe]).then(([result]) => {
+    if (!result || failed) return;
     const script = document.createElement('script');
     script.type = 'module';
-    script.crossOrigin = 'anonymous';
-    if (mirror) script.integrity = main.integrity;
-    script.onerror = () => fallback ? start(!cdn, false) : fail();
-    script.src = url(main, cdn);
+    script.src = scriptURL(result.data);
+    script.onload = () => URL.revokeObjectURL(script.src);
+    script.onerror = () => { URL.revokeObjectURL(script.src); fail(); };
     document.head.append(script);
-  }
-  start(preferCDN, mirror);
+  }).catch(failedDownload);
   update();
-})({"tokyo":{"path":"./assets/tokyo-BpnKo8Ww.bin","size":323041,"integrity":"sha384-QkKiz9qfHuCBSl+Vyq8dgcui8xlZPty26VeprTboVUvCAOhx8PvAJ3aByStBb50Z"},"xuan":{"path":"./assets/xuan-DWwMXwXC.bin","size":201570,"integrity":"sha384-fnNqVQ4UvKBjC2KHSbxfPgP8N3pUHmHAnnYOaTrdW7/EhkXjCPDYyIwf7UQdpLwx"}},{"path":"./assets/worker-Cji0Ly1U.js","size":343151,"integrity":"sha384-hlsKL/Sk4vtUpLmqx/uomK94qfHN1nonH+JJVbTw6cAGR4QO8gwCMjQSzHCJYl0L"},{"path":"./assets/index-VDNOPikS.js","size":1103154,"integrity":"sha384-swWmABHgC4ul1SbBfhsXyWtJae4jr269uSSgnJ5fcpfRyxxMTyY62VWUhIztpFpn"},"053411f304d0a68e78fa")</script>
+})({"tokyo":{"path":"./assets/tokyo-BpnKo8Ww.bin","size":323041,"integrity":"sha384-QkKiz9qfHuCBSl+Vyq8dgcui8xlZPty26VeprTboVUvCAOhx8PvAJ3aByStBb50Z"},"xuan":{"path":"./assets/xuan-DWwMXwXC.bin","size":201570,"integrity":"sha384-fnNqVQ4UvKBjC2KHSbxfPgP8N3pUHmHAnnYOaTrdW7/EhkXjCPDYyIwf7UQdpLwx"}},{"path":"./assets/worker-Cji0Ly1U.js","size":343151,"integrity":"sha384-hlsKL/Sk4vtUpLmqx/uomK94qfHN1nonH+JJVbTw6cAGR4QO8gwCMjQSzHCJYl0L"},{"path":"./assets/index-BOxHlWAp.js","size":1103178,"integrity":"sha384-dyMJvosFpBErYAM30/PFkwM16qIMC3rQ3A4s3xKPQ18pZHUFx6yHjIj5rEZbV3rQ"},"053411f304d0a68e78fa")</script>
 </body>
 </html>
