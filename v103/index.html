@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>断穹 · 东京</title>
+<link rel="stylesheet" href="./game.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="hud2d"></canvas>
+<div id="hud" class="off">
+  <div id="place"><b></b><span></span></div>
+  <div id="rank"><div class="meta"><span class="rname"></span><div class="bar"><i></i></div><span class="hits"><b>0</b> 连破</span></div><div class="letter">D</div></div>
+  <div id="score"><b>0</b><span>破坏值</span></div>
+  <div id="arms"></div>
+  <div id="track"><b></b><span>V</span></div>
+  <div id="flight"><div><b class="spd">0</b><span>千米/时</span></div><div><b class="alt">0</b><span>高度 米</span></div></div>
+  <div id="caption"><div class="cn"></div><div class="en"></div></div>
+  <div id="tip"></div>
+</div>
+<div id="hurt"></div>
+<div id="bars"><i></i><i></i></div>
+<div id="pick" class="off"><p class="n"></p><h2>选一项强化</h2><div id="cards"></div><p class="k">按 1、2、3 直接选；或移动鼠标换选项，左键确认</p></div>
+<div id="load" role="status"><div><h1>断穹</h1><p>正在载入东京 · 若长时间没有响应，请退出后重试</p><div class="track"><i></i></div></div></div>
+<div id="title" class="panel off">
+  <div class="tl"><h1>断穹</h1><div class="when" role="group" aria-label="天色"></div><div class="go"><button id="start">出击</button><button id="free" class="ghost">自由飞行</button></div></div>
+  <div class="keys" id="keys"></div>
+</div>
+<div id="pause" class="panel off">
+  <div class="tl"><h2>暂停</h2><div class="go"><button id="resume">继续</button><button id="quit" class="ghost">回到标题</button></div>
+    <div class="set"><h3>天色</h3><div class="when" role="group" aria-label="天色"></div><h3>机体</h3><div class="seg" id="mechs"></div></div>
+    <div class="set" id="goto"><h3>前往</h3><div class="seg" id="spots"></div></div>
+    <div class="opts" id="opts"></div></div>
+  <div class="keys" id="keys2"></div>
+  <p class="credit">地图数据：国土交通省 PLATEAU、国土地理院、© OpenStreetMap 贡献者。建筑外观与招牌为虚构。</p>
+</div>
+<div id="result" class="panel off">
+  <div class="tl"><h2></h2><p class="sub"></p><ul id="rows"></ul><div id="extra"></div><div class="go"><button id="again">再来一局</button><button id="home" class="ghost">回到标题</button></div></div>
+  <div id="grade"></div>
+</div>
+<div id="fatal" class="off"></div>
+<script defer src="./boot.js"></script>
+<script defer src="./decode.js"></script>
+<script defer src="./noise-0.js"></script>
+<script defer src="./game.js"></script>
+</body>
+</html>
