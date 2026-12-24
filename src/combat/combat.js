@@ -43,7 +43,9 @@ export class Combat {
   follow(dt, dx, dy, on) {
     if (!settings.track || !on) { if (!on || !settings.track) this.trk = null; return; } const T = this.trk, R = this.rig; this.brk = Math.max(0, this.brk - dt); if (Math.hypot(dx, dy) > 0.004) this.hand = 0.4; else this.hand -= dt;
     if (T) { const t = this.live(T.o) ? this.partOf(T.o) : null, d = t ? t.p.distanceTo(this.p.pos) : 0; if (!t || d > (T.o.state ? 1300 : T.o.parts ? 950 : t.kind === 'ship' ? 1700 : 560)) this.trk = null; else { T.t = t; T.age += dt; T.p.lerp(t.p, 1 - Math.exp(-(T.p.distanceTo(t.p) > 60 ? 9 : 16) * dt)); } }
-    if (!this.trk) { if ((this.skT = (this.skT || 0) - dt) < 0) { this.skT = 0.12; const o = this.seek(this.brk > 0 ? 12 : 62); if (o) this.setTrack(o); } this.asK = 0; return; }
+    if (!this.trk) { if ((this.skT = (this.skT || 0) - dt) < 0) { this.skT = 0.12; // 手指拖开镜头时不抢回目标，重新开火时优先捕捉准星附近的敌人。
+      const assist = this.g.touch && (this.g.input.held('M0') || this.g.input.held('M2'));
+      const o = this.seek(assist && (this.brk > 0 || this.hand > 0) ? 28 : this.brk > 0 ? 12 : 62); if (o) this.setTrack(o); } this.asK = 0; return; }
     // 小怪只让招式追踪，不转镜头；高速赶路时也不拉镜头
     const big = !!T?.o.parts, d = _b.subVectors(this.trk.p, R.pos), H = Math.hypot(d.x, d.z), ey = wrapPi(Math.atan2(d.x, d.z) - R.yaw), ep = clamp(Math.atan2(d.y, H), -1.1, 1.0) - R.pitch; if (this.hand > 0 && Math.abs(ey) > 0.75) { this.trk = null; this.brk = 2.5; return; }
     if (!big) { if (Math.abs(ey) > 1.1) this.trk = null; return; } this.asK = damp(this.asK, this.hand > 0 ? 0.06 : 1, this.hand > 0 ? 14 : 5, dt); const k = (1 - Math.exp(-7 * dt)) * this.asK * smooth(18, 70, H), M = (3.0 + 4.0 * smooth(0.6, 1.5, Math.abs(ey))) * dt; R.yaw += clamp(ey * k, -M, M); R.pitch = clamp(R.pitch + clamp(ep * k, -M * 0.8, M * 0.8), -1.35, 1.35);
@@ -87,7 +89,7 @@ export class Combat {
   pickLock() {
     if (this.trk && Math.random() < 0.85) { const o = this.trk.o, L = o.parts ? o.parts.filter((t) => t.on && t.r > 8) : [o], t = o.parts && Math.random() < 0.5 ? this.trk.t : pick(L); if (t) return { t, o: V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(t.r * 0.6) }; }
     const o = this.rig.pos, f = this.rig.dir, cnt = new Map(); for (const l of this.locks) if (l.t) cnt.set(l.t, (cnt.get(l.t) || 0) + 1); let best = null, bs = 1e9; for (const t of this.tg.list) { if (!t.on || t.fall >= 0) continue; const n = cnt.get(t) || 0; if (n >= t.cap) continue; const l = _b.subVectors(t.p, o).length(), k = _b.dot(f) / l; if (l > 1700 || k < 0.80) continue; const s = (1 - k) * 1200 + l * 0.12 + n * 60; if (s < bs) { bs = s; best = t; } }
-    if (best && Math.random() < 0.7) return { t: best, o: V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(best.r * 0.6) };
+    if (best && ((this.g.touch && settings.track) || Math.random() < 0.7)) return { t: best, o: V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(best.r * 0.6) };
     for (let k = 0; k < 6; k++) { _b.copy(f); _b.x += rand(-0.36, 0.36); _b.y += rand(-0.24, 0.10); _b.z += rand(-0.36, 0.36); _b.normalize(); _c.copy(o).addScaledVector(_b, this.rig.dist); const d = this.city.raycast(_c, _b, 1500); if (d < 1490) { const q = _c.clone().addScaledVector(_b, d); if (!this.city.isSea(q.x, q.z)) return { q }; } } return best ? { t: best, o: V3() } : null;
   }
   beamHit(A, m, dir, len, r, kind, s) {

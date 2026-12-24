@@ -60,26 +60,85 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
 @media (pointer: coarse) {
   :root { --vh: 1dvh; --l: max(14px, env(safe-area-inset-left)); --r: max(14px, env(safe-area-inset-right)); --b: max(8px, env(safe-area-inset-bottom)); --k: 1; }
   html, body { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-  #hud:not(.off) [data-k], #hud:not(.off) [data-a] { pointer-events: auto; } #hud.ult [data-k] { pointer-events: none !important; }
-  /* 右手：普攻最大，四招绕着它排成弧，大招和急闪在外圈 */
-  #arms, #tb { left: auto; right: var(--r); bottom: var(--b); width: 300px; height: 300px; display: block; transform: scale(var(--k)); transform-origin: 100% 100%; pointer-events: none; }
-  #tb { position: absolute; } #arms div, #tb div { position: absolute; width: 54px; height: 54px; padding: 0; border-radius: 50%; display: grid; place-content: center; text-align: center; background: rgba(11, 15, 22, .42); box-shadow: inset 0 0 0 1.5px rgba(243, 239, 232, .42); font: 700 14px/1 var(--sans); }
-  #arms b { font-size: 14px; line-height: 1; } #arms span { display: none; } #arms i { top: 0; height: auto; opacity: .26; } #arms u { font-size: 21px; } #arms .hot i { opacity: 0; } #arms .down, #tb .down { background: rgba(243, 239, 232, .34); }
-  #arms div:nth-child(1) { width: 76px; height: 76px; right: 32px; bottom: 24px; } #arms div:nth-child(1) b { font-size: 17px; } #arms div:nth-child(2) { right: 135px; bottom: 41px; } #arms div:nth-child(3) { right: 113px; bottom: 94px; } #arms div:nth-child(4) { right: 65px; bottom: 124px; } #arms div:nth-child(5) { right: 7px; bottom: 120px; } #arms div:nth-child(6) { width: 62px; height: 62px; right: 143px; bottom: 158px; }
-  #tb div:nth-child(1) { width: 62px; height: 62px; right: 203px; bottom: 72px; } #tb div:nth-child(2) { width: 48px; height: 48px; right: 10px; bottom: 238px; } #tb div:nth-child(3) { width: 48px; height: 48px; right: 10px; bottom: 184px; }
-  /* 左手：摇杆在手指落下的地方出现 */
-  #stick { position: absolute; left: calc(var(--l) + 24px); bottom: calc(var(--b) + 26px); width: 104px; height: 104px; border-radius: 50%; background: rgba(11, 15, 22, .24); box-shadow: inset 0 0 0 1.5px rgba(243, 239, 232, .36); opacity: .7; } #stick.on { opacity: 1; } #stick i { position: absolute; left: 30px; top: 30px; width: 44px; height: 44px; border-radius: 50%; background: rgba(243, 239, 232, .55); } #stick.fast { box-shadow: inset 0 0 0 2.5px var(--amber); } #stick.fast i { background: var(--amber); }
-  /* 上边一排：小地图、地名、速度；时间；评分、暂停 */
-  #place { left: calc(var(--l) + 104px); top: 14px; } #place b { font-size: 18px; } #place span { display: none; }
-  #flight { left: calc(var(--l) + 104px); right: auto; top: 42px; bottom: auto; gap: 12px; text-align: left; } #flight div { display: flex; align-items: baseline; gap: 4px; } #flight b { font-size: 16px; } #flight span { font-size: 10px; }
-  #halt { position: absolute; right: var(--r); top: 10px; width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; gap: 5px; background: rgba(11, 15, 22, .42); } #halt i { width: 4px; height: 15px; background: var(--paper); }
-  #rank { right: calc(var(--r) + 52px); top: 10px; gap: 10px; } #rank .letter { font-size: 36px; min-width: 28px; } #rank .meta { width: 88px; } #rank .rname { font-size: 13px; } #rank .bar { margin: 4px 0; } #rank .hits { font-size: 11px; } #rank .hits b { font-size: 13px; } #score { right: calc(var(--r) + 52px); top: 68px; } #score b { font-size: 15px; } #score span { font-size: 11px; }
-  #track, #next { position: absolute; left: var(--l); bottom: auto; top: 112px; padding: 9px 11px; border-radius: 18px; font: 600 12px/1 var(--sans); background: rgba(11, 15, 22, .42); } #track span { display: none; } #next { left: calc(var(--l) + 80px); } #track:not(.on) ~ #next { display: none; }
-  #sun { top: 6px; transform: translateX(-50%) scale(.74); transform-origin: 50% 0; } #foe { top: 84px; width: calc(38 * var(--vw)); } #foe.big { width: calc(46 * var(--vw)); } #foe .n b, #foe.big .n b { font-size: 15px; } #foe .n span { font-size: 10px; } #foe .bar, #foe.big .bar { height: 6px; margin-top: 4px; } #foe em { font-size: 12px; margin-top: 5px; }
-  #armor, #chips { position: absolute; left: calc(50% - 44px); bottom: calc(var(--b) + 2px); transform: translateX(-50%); display: flex; gap: 8px; } #armor div { width: 64px; padding: 12px 0 6px; } #armor div.on { width: 118px; } #armor span { display: none; } #armor b { font-size: 12px; } #armor em { font-size: 12px; } #armor .on b { font-size: 14px; } #armor .on em { font-size: 16px; } #armor .on p { height: 6px; }
-  #chips div { font: 700 13px/1 var(--serif); padding: 12px 14px; border-radius: 20px; background: rgba(11, 15, 22, .42); } #run:not(.off) ~ #chips { display: none; }
-  #tip, #run:not(.off) ~ #tip, #hud:has(#run:not(.off)) #tip { left: calc(50% - 44px); bottom: calc(var(--b) + 58px); font-size: 13px; line-height: 1.4; padding: 8px 12px; width: max-content; white-space: normal; text-align: center; max-width: min(380px, calc(100 * var(--vw) - 430px)); } #toast { top: 130px; font-size: 14px; padding: 8px 14px; }
-  #caption .cn { font-size: 32px; } #caption .en { font-size: 10px; margin-top: 8px; } #hud.calm > #arms, #hud.calm > #track, #hud.calm > #rank, #hud.calm > #score { opacity: .62; }
+  #hud { --aqua: #86f1ff; --glass: linear-gradient(150deg, #20374bce, #071323cf); }
+  #hud:not(.off):not(.ult) :is([data-k],[data-a]) { pointer-events: auto; }
+  #hud #run.off #armor [data-k], #hud #run.off { pointer-events: none; }
+  #hud [data-k] > *, #halt > * { pointer-events: none; }
+  #hud [data-k], #halt { touch-action: none; }
+  #hud [data-k] svg { display: block; width: 23px; height: 23px; filter: drop-shadow(0 1px 2px #04162ac9); }
+  /* 右手按键围绕普攻。外侧留给升降，两键之间滑动时经过悬停区。 */
+  #arms { left: auto; right: var(--r); bottom: var(--b); width: 256px; height: 202px; display: block; transform: scale(var(--k)); transform-origin: 100% 100%; }
+  #arms div, #tb div, #halt { position: absolute; display: grid; place-content: center; justify-items: center; padding: 0; gap: 2px; width: 54px; height: 54px; border-radius: 50%; color: #f3fbff; background: var(--glass); box-shadow: 0 2px 8px #0003, inset 0 0 0 1.3px #d4f6ff9c, inset 0 0 14px #68d6ff25; font: 700 12px/1 var(--sans); }
+  #arms div { --edge: #b0e6f7a6; overflow: visible; }
+  #arms b { font: 650 12px/1.1 var(--sans); }
+  #arms div:nth-child(1) { width: 78px; height: 78px; right: 53px; bottom: 26px; --edge: var(--aqua); background: radial-gradient(circle at 45% 43%, #146886cc, #05213de6); }
+  #arms div:nth-child(1)::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 1px solid #a7faff85; }
+  #arms div:nth-child(1) b { font-size: 14px; }
+  #hud #arms div:nth-child(1) svg { width: 32px; height: 32px; color: #beffff; }
+  #arms div:nth-child(2) { right: 140px; bottom: 10px; width: 58px; height: 58px; --edge: var(--aqua); }
+  #arms div:nth-child(2) svg { color: var(--aqua); }
+  #arms div:nth-child(3) { right: 154px; bottom: 81px; }
+  #arms div:nth-child(4) { right: 96px; bottom: 119px; }
+  #arms div:nth-child(5) { right: 29px; bottom: 136px; }
+  #arms div:nth-child(6) { right: 193px; bottom: 140px; width: 60px; height: 60px; color: #ffe7a9; --edge: #ffca62; background: linear-gradient(145deg,#5d3e23db,#1e1921db); box-shadow: inset 0 0 0 1px #fed77b9e, 0 1px 8px #27160255; }
+  #arms div:nth-child(6).hot { background: linear-gradient(135deg,#fff0ac,#ffae48); color: #43200d; box-shadow: 0 0 16px #ffab48a8; }
+  #arms div i { inset: 0; border-radius: inherit; height: auto; background: conic-gradient(var(--edge) var(--arc,0deg),transparent 0); -webkit-mask: radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px)); mask: radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px)); }
+  #arms .charging i { --edge: #ffe298; inset: -3px; }
+  #arms div.count svg, #arms div.count b { opacity: .16; }
+  #arms div.count u { font-size: 21px; color: #fff; }
+  #hud #arms .down, #hud #tb .down, #hud #arms .full, #hud #next.down { background: #116b89ed; box-shadow: 0 0 12px #65eaff77, inset 0 0 0 2px #aefaff; }
+  #hud #arms .full { box-shadow: 0 0 18px #ffc666b0, inset 0 0 0 2px #fff2b7; }
+  #tb div { transform: scale(var(--k)); transform-origin: 100% 100%; }
+  #tb div:first-child { transform-origin: 0 100%; width: 58px; height: 58px; left: calc(var(--l) + 148px * var(--k)); bottom: calc(var(--b) + 52px * var(--k)); color: #d0fbff; }
+  #tb .cool { opacity: .55; }
+  #tb div:nth-child(n+2) { right: var(--r); width: 46px; height: 55px; color: #dafaff; }
+  #tb div:nth-child(2) { bottom: calc(var(--b) + 70px * var(--k)); border-radius: 24px 24px 9px 9px; }
+  #tb div:nth-child(3) { bottom: calc(var(--b) + 9px * var(--k)); border-radius: 9px 9px 24px 24px; }
+  /* 摇杆以落指点为圆心。加速开始后用金色标记，松手后回到原位。 */
+  #stick { position: absolute; left: calc(var(--l) + 22px * var(--k)); bottom: calc(var(--b) + 27px * var(--k)); width: calc(100px * var(--k)); height: calc(100px * var(--k)); border-radius: 50%; color: #c2f7ff; background: radial-gradient(circle,#07142542 45%,#10233880 70%); box-shadow: inset 0 0 0 1.5px #e5f6ffc2,0 2px 10px #00142350; }
+  #stick::before { content: ""; position: absolute; inset: 12%; border: 1px dashed #d0f7ff7a; border-radius: 50%; }
+  #stick svg { width: 24px; height: 24px; position: absolute; left: calc(50% - 12px); top: -18px; filter: drop-shadow(0 1px 3px #000); }
+  #stick i { position: absolute; inset: 28%; border-radius: 50%; background: linear-gradient(140deg,#d9f7ffe6,#81cee0bd); box-shadow: 0 2px 8px #0006, inset 0 0 0 1.5px #fff9; }
+  #stick.on { background: #07334f99; }
+  #stick.fast { color: #ffcb73; box-shadow: inset 0 0 0 2px currentColor, 0 0 12px #ffb36b7a; }
+  #stick.fast i { background: #ffcb73; }
+  /* 地图和飞行数据靠左，中央留给准星与任务。 */
+  #place { left: calc(var(--l) + 74px); top: 11px; }
+  #place b { font-size: 17px; } #place span, #track span { display: none; }
+  #flight { left: calc(var(--l) + 74px); right: auto; top: 33px; bottom: auto; gap: 10px; text-align: left; }
+  #flight div { display: flex; align-items: baseline; gap: 3px; } #flight b { font-size: 15px; } #flight span { font-size: 10px; }
+  #track, #next { position: absolute; left: calc(var(--l) + 74px); top: 54px; bottom: auto; display: flex; align-items: center; justify-content: center; height: 38px; gap: 4px; padding: 0 9px; border-radius: 12px; font: 600 11px/1 var(--sans); background: #071727ac; box-shadow: inset 0 0 0 1px #d3faff40; }
+  #track::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #acb4be; }
+  #track.on::before { background: var(--aqua); box-shadow: 0 0 6px var(--aqua); }
+  #track.on b { color: #dbfcff; }
+  #next { left: calc(var(--l) + 155px); }
+  #hud #next svg { width: 15px; height: 15px; }
+  #track:not(.on) ~ #next { display: none; }
+  #halt { right: var(--r); top: 10px; width: 44px; height: 44px; display: flex; align-items: center; gap: 5px; }
+  #halt i { width: 4px; height: 15px; border-radius: 1px; background: var(--paper); }
+  #rank { right: calc(var(--r) + 56px); top: 10px; gap: 8px; }
+  #rank .letter { font-size: 32px; min-width: 24px; } #rank .meta { width: 76px; } #rank .rname { font-size: 12px; }
+  #rank .bar { margin: 2px 0; } #rank .hits { font-size: 10px; } #rank .hits b { font-size: 13px; }
+  #score { right: calc(var(--r) + 56px); top: 60px; } #score b { font-size: 14px; } #score span { font-size: 10px; }
+  #sun { top: 10px; width: 148px; } #sun svg { display: none; }
+  #sun b { margin: 0; font-size: 21px; } #sun span { margin-top: 3px; font-size: 12px; }
+  #foe, #foe.big { top: 55px; width: min(340px,calc(100 * var(--vw) - 2 * max(var(--l),var(--r)) - 458px)); }
+  #foe .n b, #foe.big .n b { font-size: 14px; } #foe .n span { font-size: 10px; letter-spacing: 0; } #foe .bar, #foe.big .bar { height: 5px; margin-top: 4px; } #foe em { font-size: 11px; margin-top: 5px; }
+  #armor, #chips { position: absolute; left: 50%; bottom: var(--b); transform: translateX(-50%); display: flex; gap: 6px; align-items: center; }
+  #armor::before, #chips::before { content: "换机"; font: 650 11px/1 var(--sans); letter-spacing: .1em; writing-mode: vertical-rl; }
+  #armor div, #armor div.on, #chips div { width: clamp(55px,calc(10 * var(--vw) - 4px),80px); height: 42px; grid-template-columns: auto auto; align-content: center; justify-content: space-between; column-gap: 2px; background: #071728ba; border-radius: 9px; padding: 5px; box-shadow: inset 0 0 0 1px #e2f5ff61; }
+  #chips div { display: grid; grid-template-columns: 1fr; text-align: center; font: 700 13px/1 var(--sans); }
+  #armor span { display: none; }
+  #armor b, #armor .on b, #armor em, #armor .on em, #armor .dead em { font: 700 11px/1.1 var(--sans); }
+  #armor .on p, #armor p { height: 4px; margin-top: 6px; }
+  #armor div.on, #chips div.on { box-shadow: inset 0 0 0 1.5px var(--c); background: #0a1d2cde; }
+  #armor .on b, #chips div.on { color: var(--c); }
+  #run:not(.off) ~ #chips { display: none; }
+  #tip, #toast, #hud:has(#run:not(.off)) #tip { left: 50%; top: auto; bottom: calc(var(--b) + 49px); font-size: 11px; line-height: 1.35; border-radius: 8px; padding: 5px 9px; white-space: normal; width: max-content; text-align: center; max-width: min(320px,calc(100 * var(--vw) - 2 * max(var(--l),var(--r)) - 425px * var(--k))); }
+  #hud:has(#toast.show) #tip { display: none; }
+  #caption:not(.big) { left: var(--l); bottom: 51%; } #caption .cn { font-size: 25px; } #caption .en { font-size: 9px; margin-top: 5px; }
+  #hud.calm:not(.ult) > #arms, #hud.calm:not(.ult) > #track { opacity: .9; }
+  .pilot { margin-top: 13px; font-size: 12px; line-height: 1.4; color: #eefaff; text-shadow: 0 1px 4px #000; }
   /* 标题、暂停、强化、结算 */
   .panel { grid-template-columns: 1fr; gap: 14px; padding: 18px calc(var(--r) + 14px) calc(var(--b) + 16px) calc(var(--l) + 20px); touch-action: pan-y; } .keys, #pick .k { display: none; } .panel h1 { font-size: min(calc(26 * var(--vh)), 120px); } .panel h2 { font-size: 30px; margin-bottom: 14px; } button { font-size: 18px; padding: 15px 32px 15px 37px; } button.ghost { padding: 15px 22px 15px 26px; } .when { margin: 16px 0 20px; } .when button { font-size: 18px; }
   #pause { align-items: start; } #pause .tl { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; align-items: start; } #pause h2, #pause .go { grid-column: 1 / -1; } #pause .opts { grid-column: 2; grid-row: 3 / span 3; margin-top: 18px; } .set, .set + .set { grid-column: 1; grid-template-columns: 44px 1fr; margin-top: 18px; } .set h3 { font-size: 13px; } .credit { position: static; } #pause:has(#goto.hide) #fix { display: none; } .opts input[type=range] { height: 26px; }

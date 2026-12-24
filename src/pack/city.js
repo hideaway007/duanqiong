@@ -8,13 +8,19 @@ function mono(c, W, H, A) { const P = ctx(1024), o = A || new Uint8Array(W * H),
 // 折线：街道大多和附近的街道平行或垂直，所以每一段先沿「猜的方向」记走多远，再记偏了多少
 function lines(c, L, meta) {
   const n = c.num(ctx(120), 0, L?.length), Pn = ctx(960), Pm = ctx(256 * 8), Pa = ctx(121 * 4), Pf = ctx(16), Pl = ctx(121 * 6), Pr = ctx(121 * 24), out = []; let X = 0, Z = 0, pm = 0, bx = 1, bz = 0, pl = 40;
-  const seg = (first, a, b) => { let u = bx, v = bz; if (first) { const turn = L ? Math.abs(a * bx + b * bz) < Math.abs(b * bx - a * bz) : 0; if (c.bit(Pf, 0, turn)) { u = -bz; v = bx; } } const h = Math.abs(u) >= Math.abs(v), k = h ? v / u : u / v, m = first ? c.int(Pl, 0, h ? a : b) : (() => { const g = (h ? u : v) < 0 ? -1 : 1; return g * c.int(Pl, 121, g * (h ? a : b)); })(), am = Math.abs(m), q = Math.min(7, 32 - Math.clz32(am)), e = Math.round(m * k), r = c.int(Pr, (q + (first ? 0 : 8)) * 121, (h ? b : a) - e); return h ? [m, e + r] : [e + r, m]; };
-  for (let i = 0; i < n; i++) { const s = L?.[i], m = c.tree(Pm, (pm & 7) * 256, 8, s?.m), N = c.num(Pn, (m & 7) * 120, s && s.p.length / 2 - 2) + 2, p = []; const near = pm === m ? 0 : 242; pm = m; X += c.int(Pa, near, s ? s.p[0] - X : 0); Z += c.int(Pa, near + 121, s ? s.p[1] - Z : 0); p.push(X, Z); for (let j = 1; j < N; j++) { const [dx, dz] = seg(j === 1, s ? s.p[j * 2] - X : 0, s ? s.p[j * 2 + 1] - Z : 0), l = Math.hypot(dx, dz) || 1; bx = dx / l; bz = dz / l; X += dx; Z += dz; p.push(X, Z); } out.push({ m, p }); }
+  // 保留原始整数方向。单位化后再算斜率会使半格舍入在 Safari 和 V8 上相差一米。
+  const seg = (first, a, b) => {
+    let u = bx, v = bz;
+    if (first && c.bit(Pf, 0, Math.abs(a * bx + b * bz) < Math.abs(b * bx - a * bz))) { u = -bz; v = bx; }
+    const h = Math.abs(u) >= Math.abs(v), base = h ? u : v, side = h ? v : u, sign = first ? 1 : Math.sign(base);
+    const m = sign * c.int(Pl, first ? 0 : 121, sign * (h ? a : b)), q = Math.min(7, 32 - Math.clz32(Math.abs(m)));
+    const d = Math.abs(base), e = Math.floor((2 * m * side * Math.sign(base) + d) / (2 * d));
+    const r = c.int(Pr, (q + (first ? 0 : 8)) * 121, (h ? b : a) - e);
+    return h ? [m, e + r] : [e + r, m];
+  };
+  for (let i = 0; i < n; i++) { const s = L?.[i], m = c.tree(Pm, (pm & 7) * 256, 8, s?.m), N = c.num(Pn, (m & 7) * 120, s && s.p.length / 2 - 2) + 2, p = []; const near = pm === m ? 0 : 242; pm = m; X += c.int(Pa, near, s ? s.p[0] - X : 0); Z += c.int(Pa, near + 121, s ? s.p[1] - Z : 0); p.push(X, Z); for (let j = 1; j < N; j++) { const [dx, dz] = seg(j === 1, s ? s.p[j * 2] - X : 0, s ? s.p[j * 2 + 1] - Z : 0); bx = dx || (dz ? 0 : 1); bz = dz; X += dx; Z += dz; p.push(X, Z); } out.push({ m, p }); }
   return out;
 }
-// 每个 40 米格子里街道的朝向（0～AN-1，四分之一圈），猜大楼朝向用；没有街道记 255
-export function heading(H, roads) { const C = 40, w = Math.ceil(2 * H.HX / C), h = Math.ceil(2 * H.HZ / C), a = new Uint8Array(w * h).fill(255), D = []; for (const r of roads) { if ((r.m & 7) === 5) continue; for (let i = 2; i < r.p.length; i += 2) { const x = r.p[i - 2], z = r.p[i - 1], dx = r.p[i] - x, dz = r.p[i + 1] - z, L = Math.hypot(dx, dz), n = Math.ceil(L / 20), g = ((Math.round(Math.atan2(dz, dx) / (Math.PI / 2) * AN) % AN) + AN) % AN; for (let k = 0; k <= n; k++) { const i2 = Math.floor((x + dx * k / n + H.HX) / C), j2 = Math.floor((z + dz * k / n + H.HZ) / C); if (i2 >= 0 && j2 >= 0 && i2 < w && j2 < h) { a[j2 * w + i2] = g; } } } } return (x, z) => { const i = Math.floor((x + H.HX) / C), j = Math.floor((z + H.HZ) / C); for (const [p, q] of NB) { const u = i + p, v = j + q; if (u >= 0 && v >= 0 && u < w && v < h && a[v * w + u] < 255) return a[v * w + u]; } return 255; }; }
-const NB = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2]];
 // 点集：反复对半切，只记每一半有几个点。不需要记顺序，密的地方自然省
 function points(c, W, H, L) {
   const P = ctx(64 * 64), Pb = ctx(121), out = [];
@@ -26,8 +32,9 @@ function points(c, W, H, L) {
 export function pack(c, D) {
   const f = (v) => { const a = new Float64Array([v || 0]), u = new Uint32Array(a.buffer); u[0] = c.bits(16, u[0] >>> 16) * 65536 + c.bits(16, u[0] & 65535); u[1] = c.bits(16, u[1] >>> 16) * 65536 + c.bits(16, u[1] & 65535); return a[0]; }, h = D?.head || {}, H = {}; for (const k of ['HX', 'HZ', 'lat0', 'FH']) H[k] = f(h[k]); for (const k of ['RW', 'RH', 'FX']) H[k] = c.bits(12, h[k] - 1) + 1; const o = { head: H };
   o.wat = mono(c, H.RW, H.RH, D?.wat); o.grn = mono(c, H.RW >> 1, H.RH >> 1, D?.grn); o.far = mono(c, H.FX, H.FX, D?.far); o.roads = lines(c, D?.roads); o.rails = lines(c, D?.rails);
-  const W = Math.ceil(2 * H.HX / QP), Z = Math.ceil(2 * H.HZ / QP), B = points(c, W, Z, D?.big), Ph = ctx(64 * 8), Pw = ctx(64 * 32), Pd = ctx(64 * 64), Pr = ctx(32 * 4), hd = heading(H, o.roads), Pm = ctx(4), Px = ctx(256 * 2), Pg = ctx(1024); let pr = 0, ph = 12, lr = 0;
-  o.big = B.map((b) => { const q = { x: b.x, y: b.y }; q.h = c.tree(Ph, Math.min(7, Math.max(0, ph - 12 >> 1)) * 64, 6, b.h); q.w = c.tree(Pw, Math.min(31, q.h >> 1) * 64, 6, b.w); q.d = c.tree(Pd, q.w * 64, 6, b.d); { const g = hd(b.x * QP - H.HX, b.y * QP - H.HZ), base = g < 255 ? g : pr; const e = c.tree(Pr, (g < 255 ? 0 : 2) * 32 + (lr ? 32 : 0), 5, ((b.r ?? 0) - base + AN) % AN); lr = e; q.r = (base + e) % AN; } pr = q.r; ph = q.h;
+  const W = Math.ceil(2 * H.HX / QP), Z = Math.ceil(2 * H.HZ / QP), B = points(c, W, Z, D?.big), Ph = ctx(64 * 8), Pw = ctx(64 * 32), Pd = ctx(64 * 64), Pr = ctx(32 * 2), Pm = ctx(4), Px = ctx(256 * 2), Pg = ctx(1024); let pr = 0, ph = 12, lr = 0;
+  // 仅依赖上一栋楼的整数朝向，避免街道斜率或三角函数的差异改变后续解码上下文。
+  o.big = B.map((b) => { const q = { x: b.x, y: b.y }; q.h = c.tree(Ph, Math.min(7, Math.max(0, ph - 12 >> 1)) * 64, 6, b.h); q.w = c.tree(Pw, Math.min(31, q.h >> 1) * 64, 6, b.w); q.d = c.tree(Pd, q.w * 64, 6, b.d); { const e = c.tree(Pr, lr ? 32 : 0, 5, ((b.r ?? 0) - pr + AN) % AN); lr = e; q.r = (pr + e) % AN; } pr = q.r; ph = q.h;
     if (c.bit(Pm, q.w + q.d > 50 ? 1 : 0, b.mask)) { const m = b.mask, nx = c.tree(Px, 0, 4, m && m.nx - 1) + 1, nz = c.tree(Px, 16, 4, m && m.nz - 1) + 1, rows = []; for (let j = 0; j < nz; j++) { let t = 0; const u = rows[j - 1] ?? 0, u2 = rows[j - 2] ?? 0; for (let i = 0; i < nx; i++) t |= c.bit(Pg, (t >> i - 1 & 1 && i ? 1 : 0) | (i > 1 ? t >> i - 2 & 1 : 0) << 1 | (u >> i & 1) << 2 | (i ? u >> i - 1 & 1 : 0) << 3 | (u >> i + 1 & 1) << 4 | (u2 >> i & 1) << 5 | (i ? 0 : 1) << 6 | (j ? 0 : 1) << 7 | (i === nx - 1 ? 1 : 0) << 8 | (j === nz - 1 ? 1 : 0) << 9, m ? m.rows[j] >> i & 1 : 0) << i; rows.push(t); } q.mask = { nx, nz, rows }; } return q; });
   // 矮房：每格的栋数和平均高度，参考左边和上边的格子
   const cx = Math.ceil(2 * H.HX / CELL), cz = Math.ceil(2 * H.HZ / CELL), N = D?.cells.n, A = D?.cells.h, n = new Uint8Array(cx * cz), a = new Uint8Array(cx * cz), Pc = ctx(121 * 8), Pa = ctx(16 * 16); for (let j = 0; j < cz; j++) for (let i = 0; i < cx; i++) { const k = j * cx + i, l = i ? n[k - 1] : 0, u = j ? n[k - cx] : 0, g = l + u + 1 >> 1; n[k] = g + c.int(Pc, Math.min(7, g >> 1) * 121, N ? N[k] - g : 0); if (n[k]) a[k] = c.tree(Pa, (i ? a[k - 1] : 7) * 16, 4, A?.[k]); } o.cells = { cx, cz, n, h: a };

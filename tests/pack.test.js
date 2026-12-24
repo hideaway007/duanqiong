@@ -14,3 +14,20 @@ test('玄扇和东京的数据能完整解开', () => {
   assert.ok(unpackCity(bin('tokyo')).head);
 });
 test('着色器压缩不破坏 # 指令', () => { assert.equal(squeeze('#define A 1\n float x = 1.0 ; // 注释\n#ifdef B\n x ++ ;\n#endif\n'), '#define A 1\nfloat x=1.0;\n#ifdef B\nx ++;\n#endif\n'); const s = shrinkGLSL('const a = `#define N ${n}u\n\nvarying vec3 v;\nvoid main(){ }`;'); assert.ok(s.includes('u\nvarying')); });
+test('东京在不同引擎下的半格道路和楼体掩码不变', () => {
+  const bytes = bin('tokyo'), hypot = Math.hypot;
+  let city;
+  try {
+    // 模拟平方和开方的实现，原版的浮点方向预测在这里会发生分歧。
+    Math.hypot = (x, y) => Math.sqrt(x * x + y * y);
+    city = unpackCity(bytes);
+  } finally { Math.hypot = hypot; }
+  assert.equal(city.roads.length, 17092);
+  assert.equal(city.roads[110].p[23], -1173);
+  assert.equal(city.rails.length, 864);
+  assert.equal(city.big.length, 48467);
+  const masked = city.big.filter((q) => q.mask);
+  assert.equal(masked.length, 8626);
+  assert.ok(masked.every((q) => q.mask.rows.some(Boolean)));
+  assert.equal(city.cells.n.reduce((a, b) => a + b, 0), 205526);
+});

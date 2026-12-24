@@ -11,7 +11,7 @@ export const view = {
 };
 // 手机画质档：贴图小一号，后期少几步。模型、弹幕和玩法都不变
 export const LITE = TOUCH;
-// 手机跑不动时逐级再减：1 远楼更早简化、阴影少更新、关光柱；2 再关动态模糊、热浪和拉丝。由 main.js 的 adapt() 调
+// 触屏使用固定渲染比例和完整的第 0 档特效，避免在战斗中动态降档。
 export const load = { tier: 0 };
 // 开局时进全屏并锁成横屏；浏览器不支持就算了，竖屏时页面自己会横过来
 export function fullscreen() { if (!TOUCH || document.fullscreenElement) return; try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* 应用内网页常常不给全屏 */ } }

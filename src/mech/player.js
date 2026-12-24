@@ -51,8 +51,10 @@ export class Player {
 
     if (!this.locked) {
       // ---- 急闪 / 极速 ----
-      const want = boost && free && (!a || a.boost);
-      if (want && !this.boosting) {
+      // 触屏急闪独立于摇杆极速，已经在高速飞行时也能再闪一次。
+      const dash = inp?.take('TouchDash', 0.15) && !this.breach && this.dashT <= 0;
+      const want = (boost || dash) && free && (!a || a.boost);
+      if (want && (!this.boosting || dash)) {
         this.boosting = true; this.dashT = FLY.dashTime;
         const d = this.dashDir = new THREE.Vector3();
         if (moving || iy) { d.copy(mv); if (iz > 0 && !this.grounded) d.y = Math.sin(rig.pitch) * iz; d.y += iy * 0.9; d.normalize(); } else rig.forward(d);
