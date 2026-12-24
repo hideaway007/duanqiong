@@ -16,7 +16,7 @@ const list = (L) => `<dl>${L.map(([k, t, s]) => `<div${s ? ` title="${s}"` : ''}
 const TIPS = [['左键', (n) => `按住发射「${n[0][1]}」`, (g) => g.combat.act?.name === 'bolt' && g.combat.act.t > 0.5], ['右键', (n) => `按住锁定，松开放出「${n[1][1]}」`, (g) => g.combat.act?.name === 'salvo'], ['Shift', () => '按住极速推进，可以直接撞穿大楼', (g) => g.player.boosting], ['Q', (n) => `按住蓄满再松开：「${n[2][1]}」`, (g) => g.combat.act?.name === 'wave' && g.combat.act.st !== 'charge'], ['E', (n) => `按住蓄力，松开放出「${n[3][1]}」`, (g) => g.combat.act?.name === 'cannon' && g.combat.act.st !== 'charge'], ['G', (n) => `「${n[4][1]}」，离远一点看`, (g) => g.combat.act?.name === 'meteor'], ['1 2 3', () => '换一台机体，招式完全不同', (g) => g.swapped]];
 
 // 手机上按钮就写着招式名，提示直接用名字
-if (TOUCH) TIPS.splice(0, TIPS.length, ['左手', () => '前推加速，右侧滑动瞄准', (g) => g.player.boosting], [(n) => n[0][1], () => '按住连射，拖动瞄准', (g) => g.combat.act?.name === 'bolt' && g.combat.act.t > 0.5], [(n) => n[1][1], () => '按住锁定，松开放出', (g) => g.combat.act?.name === 'salvo'], [(n) => n[2][1], () => '按住蓄满再松开', (g) => g.combat.act?.name === 'wave' && g.combat.act.st !== 'charge'], [(n) => n[3][1], () => '按住蓄力，松开放出', (g) => g.combat.act?.name === 'cannon' && g.combat.act.st !== 'charge'], [(n) => n[4][1], () => '点一下就放，离远一点看', (g) => g.combat.act?.name === 'meteor'], ['换机体', () => '点下方机体名切换', (g) => g.swapped]);
+if (TOUCH) TIPS.splice(0, TIPS.length, ['左手', () => '前推加速，右侧滑动瞄准', (g) => g.player.boosting], [(n) => n[0][1], () => '按住连射，拖动瞄准', (g) => g.combat.act?.name === 'bolt' && g.combat.act.t > 0.5], [(n) => n[1][1], () => '按住锁定，松开放出', (g) => g.combat.act?.name === 'salvo'], [(n) => n[2][1], () => '按住蓄满再松开', (g) => g.combat.act?.name === 'wave' && g.combat.act.st !== 'charge'], [(n) => n[3][1], () => '按住蓄力，松开放出', (g) => g.combat.act?.name === 'cannon' && g.combat.act.st !== 'charge'], [(n) => n[4][1], () => '点一下就放，离远一点看', (g) => g.combat.act?.name === 'meteor']);
 const CODE = ['M0', 'M2', 'KeyQ', 'KeyE', 'KeyG', 'KeyF'];
 
 export class Hud {
@@ -31,11 +31,21 @@ export class Hud {
   mech() {
     const K = this.g.combat.kit, i = this.g.player.mi, d = MECHS[i], st = document.documentElement.style; st.setProperty('--ion', d.ui.ion); this.ionC = d.ui.ion; this.hotC = d.ui.hot; [...$('#mechs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
     { const skill = K.names.map(([id, n, k], j) => { const q = SKILLS[i][id]; return [k, n, `${K.help[j][1]}。${j ? `伤害 ${q.d * 10}，${q.cd ? `冷却 ${q.cd} 秒` : '能量满时可用'}` : '普攻，不用等冷却'}`]; }); $('#keys').innerHTML = list(MOVE) + list(skill); $('#keys2').innerHTML = list(MOVE) + list(skill) + list(MORE); }
-    if (TOUCH) [...$('#chips').children].forEach((b, j) => b.classList.toggle('on', j === i));
+    if (TOUCH) this.refreshMechs();
     $('#arms').innerHTML = K.names.map(([id, n, k], j) => TOUCH
       ? `<div data-k="${CODE[j]}" aria-label="${n}">${icon(id)}<b>${n}</b><u></u><i></i></div>`
       : `<div data-k="${CODE[j]}"><b>${n}</b><span>${k}</span><u></u><i></i></div>`).join('');
     this.arms = [...document.querySelectorAll('#arms div')].map((e) => [e, e.querySelector('i'), e.querySelector('u')]); if (this.tipOn) { this.tipOn = false; this.tipT = 0; }
+  }
+  refreshMechs() {
+    const g = this.g, run = g.run;
+    [...$('#mechs').children].forEach((b, i) => {
+      const ready = !!g.combat.kits[i], alive = !run.on || run.vit.alive(i);
+      const hp = run.on ? ' ' + Math.ceil(run.vit.hp[i]) : '';
+      b.textContent = MECHS[i].name + (!alive ? ' 损毁' : ready ? hp : ' 装配中');
+      b.disabled = !ready || !alive || !!g.swapT;
+      b.setAttribute('aria-pressed', i === g.player.mi);
+    });
   }
   buildOpts() {
     const O = [['sensitivity', TOUCH ? '转动灵敏度' : '鼠标灵敏度', 0.2, 3, 0.05], ['master', '总音量', 0, 1, 0.05], ['music', '音乐', 0, 1, 0.05], ['shake', '震屏', 0, 1, 0.1], ['flash', '闪光', 0, 1, 0.1]], box = $('#opts'); for (const [k, n, a, b, s] of O) { const l = document.createElement('label'); l.innerHTML = `<span>${n}</span><input type="range" min="${a}" max="${b}" step="${s}" value="${settings[k]}"><output></output>`; const i = l.querySelector('input'), o = l.querySelector('output'), f = () => { settings[k] = +i.value; o.textContent = Math.round(settings[k] * 100) + '%'; this.g.audio.vol(); }; i.addEventListener('input', () => { f(); saveSettings(); }); f(); box.append(l); }
@@ -66,6 +76,10 @@ export class Hud {
       } else b.style.transform = `scaleX(${v.toFixed(3)})`; }
        d.classList.toggle('wait', v < 0.99 && k !== 'ult' && cd > 0); d.classList.toggle('hot', k === 'ult' && v >= 1); });
     if ((this.pt = (this.pt || 0) - dt) < 0) { this.pt = 0.4; let b = null, bd = 1e9; for (const a of this.areas) { const d = Math.hypot(a[2] - p.pos.x, a[3] - p.pos.z); if (d < bd) { bd = d; b = a; } } const bay = bd >= 1500 && (p.overSea || p.sub), n = bd < 1500 ? b[0] : bay ? '东京湾' : '东京', e = bd < 1500 ? b[1] : bay ? 'Tokyo Bay' : 'Tokyo'; if (n !== this.pn) { this.pn = n; E.place.textContent = n; E.place2.textContent = e; } }
+    if (TOUCH) {
+      $('#next').hidden = !settings.track || !C.trk;
+      E.hud.classList.toggle('unscored', sc === 0);
+    }
     this.rh.update(dt); this.draw(dt);
     if (!TOUCH || !g.run.on) this.tips(dt);
     else E.tip.classList.remove('show');

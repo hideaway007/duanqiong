@@ -1,7 +1,6 @@
 // 巨兽模型：网格由后台线程现算（src/gen/beast.js），这里绑骨骼；皮肤的鳞甲、湿润感和发光裂缝都在着色器里算。
 import * as THREE from 'three';
-import { models } from '../gen/pool.js';
-import { BEASTS } from '../gen/beast.js';
+import { models, BEASTS } from '../gen/pool.js';
 import { pbr } from '../gfx/core.js';
 
 let D = null;

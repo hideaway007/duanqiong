@@ -15,8 +15,10 @@ const KEYS = [['M2', 'missile'], ['KeyR', 'missile'], ['KeyQ', 'wave'], ['KeyE',
 export class Combat {
   constructor(game) {
     Object.assign(this, { g: game, p: game.player, fx: game.fx, city: game.city, lm: game.landmarks, tg: game.targets, rig: game.rig, au: game.audio, st: game.style });
-    this.up = {}; this.cdRate = 1; this.aimO = V3(); this.act = null; this.locks = []; this.locking = false; this.lockT = 0; this.cd = { missile: 0, wave: 0, cannon: 0, meteor: 0 }; this.hs = {}; this.trk = null; this.brk = 0; this.hand = 0; this.asK = 0; this.deny = {}; this.pop = {}; this.aim = V3(); this.aimT = null; this.aimDist = 600; this.ch = 0; this.ultK = 0; this.kits = [new XuanKit(this), new LiuKit(this), new BaiKit(this)];
+    this.up = {}; this.cdRate = 1; this.aimO = V3(); this.act = null; this.locks = []; this.locking = false; this.lockT = 0; this.cd = { missile: 0, wave: 0, cannon: 0, meteor: 0 }; this.hs = {}; this.trk = null; this.brk = 0; this.hand = 0; this.asK = 0; this.deny = {}; this.pop = {}; this.aim = V3(); this.aimT = null; this.aimDist = 600; this.ch = 0; this.ultK = 0; this.kits = [];
+    this.p.mechs.forEach((_, i) => this.install(i));
   }
+  install(i) { const Kit = [XuanKit, LiuKit, BaiKit][i]; this.kits[i] = new Kit(this); }
   get kit() { return this.kits[this.p.mi]; }
   // 大招演出从起手到最后一击：世界静止，只有机体和它的招式在动
   get still() { return this.act?.name === 'ult' && !this.act.final; } get ulting() { return this.act?.name === 'ult'; }
@@ -73,7 +75,7 @@ export class Combat {
     }
     if (this.act) { this.act.t += dt; this.act.run(this.act, dt, inp); }
     if (inp && !(this.act && ['ult', 'cannon'].includes(this.act.name))) this.lockOn(dt, inp); else if (this.locking) { this.locking = false; this.locks.length = 0; }
-    this.fx.bolts.begin(); for (const k of this.kits) k.update(dt, k === K); this.g.run?.shots.update(this.still ? 0 : dt); this.fx.bolts.flush();
+    this.fx.bolts.begin(); for (const k of this.kits) k?.update(dt, k === K); this.g.run?.shots.update(this.still ? 0 : dt); this.fx.bolts.flush();
     const p = this.p; if (p.boosting) for (const t of this.tg.list) if (t.on && t.kind === 'drone' && t.p.distanceTo(_a.set(p.pos.x, p.pos.y + 9, p.pos.z)) < t.r + 9) { this.tg.hurt(t, 9, 'smash'); this.rig.shake(0.25); }
   }
   swap(fn) { if (this.act) this.end(); fn(); }

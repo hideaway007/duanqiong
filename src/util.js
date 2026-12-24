@@ -10,8 +10,8 @@ export const easeOut = (t, p = 3) => 1 - Math.pow(1 - clamp(t, 0, 1), p);
 export const easeIn = (t, p = 3) => Math.pow(clamp(t, 0, 1), p);
 export const wrapPi = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 
-export function rng(seed) {
-  let s = seed >>> 0;
+export function rng(seed, offset = 0) {
+  let s = (seed + Math.imul(offset, 0x6d2b79f5)) >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
     let t = s;

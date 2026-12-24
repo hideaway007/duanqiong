@@ -1,10 +1,19 @@
 // 流霞、白鸢的网格：零件由后台线程生成（src/gen/mech.js），这里补上遮蔽、配好颜色，交给机体装配。
 import * as THREE from 'three';
-import { models } from '../gen/pool.js';
+import { cached } from '../gen/cache.js';
+import { models, cacheVersion, cacheHits } from '../gen/pool.js';
 import { gpuAO } from '../gen/ao.js';
 
 const D = {};
-export async function loadMechs(renderer) { await Promise.all(['liu', 'bai'].map(async (id) => { const m = D[id] = await models()[id], { parts: p, head: h } = m, ao = gpuAO(renderer, p, h.near, h.groups); for (let i = 0; i < ao.length; i++) p.A[i * 4 + 1] = ao[i] * p.O[i] / 255; })); }
+export async function loadMechs(renderer, ids = ['liu', 'bai'], background = false) {
+  await Promise.all(ids.map(async (id) => {
+    const m = await models()[id], { parts: p, head: h } = m;
+    const ao = await cached(cacheVersion, id + '-ao', () => gpuAO(renderer, p, h.near, h.groups, background),
+      (a) => a instanceof Uint8Array && a.length === p.P.length / 3, () => cacheHits.push(id + '-ao'));
+    for (let i = 0; i < ao.length; i++) p.A[i * 4 + 1] = ao[i] * p.O[i] / 255;
+    D[id] = m;
+  }));
+}
 // 下标缓冲里前半是近景网格、后半是远景网格，共用顶点；assemble 按镜头距离切换。
 // 属性：aA = [到硬棱的距离, 遮蔽, 自发光/8, 明暗]，aM = [金属度, 粗糙度, 材质类别/8, 随风摆动的权重]
 export function forged(id) {

@@ -62,7 +62,7 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   html, body { touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
   #hud { --aqua: #86f1ff; --glass: linear-gradient(150deg, #20374bce, #071323cf); }
   #hud:not(.off):not(.ult) :is([data-k],[data-a]) { pointer-events: auto; }
-  #hud #run.off #armor [data-k], #hud #run.off { pointer-events: none; }
+  #hud #run.off { pointer-events: none; }
   #hud [data-k] > *, #halt > * { pointer-events: none; }
   #hud [data-k], #halt { touch-action: none; }
   #hud [data-k] svg { display: block; width: 23px; height: 23px; filter: drop-shadow(0 1px 2px #04162ac9); }
@@ -107,13 +107,9 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #place b { font-size: 17px; } #place span, #track span { display: none; }
   #flight { left: calc(var(--l) + 74px); right: auto; top: 33px; bottom: auto; gap: 10px; text-align: left; }
   #flight div { display: flex; align-items: baseline; gap: 3px; } #flight b { font-size: 15px; } #flight span { font-size: 10px; }
-  #track, #next { position: absolute; left: calc(var(--l) + 74px); top: 54px; bottom: auto; display: flex; align-items: center; justify-content: center; height: 38px; gap: 4px; padding: 0 9px; border-radius: 12px; font: 600 11px/1 var(--sans); background: #071727ac; box-shadow: inset 0 0 0 1px #d3faff40; }
-  #track::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #acb4be; }
-  #track.on::before { background: var(--aqua); box-shadow: 0 0 6px var(--aqua); }
-  #track.on b { color: #dbfcff; }
-  #next { left: calc(var(--l) + 155px); }
+  #track, #next[hidden], #hud.unscored #rank, #hud.unscored #score { display: none; }
+  #next { position: absolute; left: var(--l); top: 81px; display: flex; align-items: center; justify-content: center; gap: 4px; height: 38px; padding: 0 9px; font: 600 11px/1 var(--sans); border-radius: 12px; background: #071727ac; box-shadow: inset 0 0 0 1px #d3faff40; }
   #hud #next svg { width: 15px; height: 15px; }
-  #track:not(.on) ~ #next { display: none; }
   #halt { right: var(--r); top: 10px; width: 44px; height: 44px; display: flex; align-items: center; gap: 5px; }
   #halt i { width: 4px; height: 15px; border-radius: 1px; background: var(--paper); }
   #rank { right: calc(var(--r) + 56px); top: 10px; gap: 8px; }
@@ -124,17 +120,15 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #sun b { margin: 0; font-size: 21px; } #sun span { margin-top: 3px; font-size: 12px; }
   #foe, #foe.big { top: 55px; width: min(340px,calc(100 * var(--vw) - 2 * max(var(--l),var(--r)) - 458px)); }
   #foe .n b, #foe.big .n b { font-size: 14px; } #foe .n span { font-size: 10px; letter-spacing: 0; } #foe .bar, #foe.big .bar { height: 5px; margin-top: 4px; } #foe em { font-size: 11px; margin-top: 5px; }
-  #armor, #chips { position: absolute; left: 50%; bottom: var(--b); transform: translateX(-50%); display: flex; gap: 6px; align-items: center; }
-  #armor::before, #chips::before { content: "换机"; font: 650 11px/1 var(--sans); letter-spacing: .1em; writing-mode: vertical-rl; }
-  #armor div, #armor div.on, #chips div { width: clamp(55px,calc(10 * var(--vw) - 4px),80px); height: 42px; grid-template-columns: auto auto; align-content: center; justify-content: space-between; column-gap: 2px; background: #071728ba; border-radius: 9px; padding: 5px; box-shadow: inset 0 0 0 1px #e2f5ff61; }
-  #chips div { display: grid; grid-template-columns: 1fr; text-align: center; font: 700 13px/1 var(--sans); }
-  #armor span { display: none; }
-  #armor b, #armor .on b, #armor em, #armor .on em, #armor .dead em { font: 700 11px/1.1 var(--sans); }
-  #armor .on p, #armor p { height: 4px; margin-top: 6px; }
-  #armor div.on, #chips div.on { box-shadow: inset 0 0 0 1.5px var(--c); background: #0a1d2cde; }
-  #armor .on b, #chips div.on { color: var(--c); }
-  #run:not(.off) ~ #chips { display: none; }
-  #tip, #toast, #hud:has(#run:not(.off)) #tip { left: 50%; top: auto; bottom: calc(var(--b) + 49px); font-size: 11px; line-height: 1.35; border-radius: 8px; padding: 5px 9px; white-space: normal; width: max-content; text-align: center; max-width: min(320px,calc(100 * var(--vw) - 2 * max(var(--l),var(--r)) - 425px * var(--k))); }
+  /* 只显示当前装甲，放在仪表下方，不占用操作区。 */
+  #armor { top: 54px; bottom: auto; left: calc(var(--l) + 74px); transform: none; pointer-events: none; }
+  #armor div.on, #armor div { width: 134px; grid-template-columns: 14px 1fr auto; align-items: center; gap: 5px; transition: none; }
+  #armor svg { width: 14px; height: 14px; color: var(--c); filter: drop-shadow(0 1px 2px #061325); }
+  #armor .on p, #armor p { height: 5px; margin: 0; grid-column: auto; box-shadow: 0 0 0 1px #0613257a; }
+  #armor .on em, #armor em { font: 700 12px/1 var(--num); }
+  #mechs button { padding: 10px 9px; }
+  #mechs button:disabled { opacity: .55; }
+  #tip, #toast, #hud:has(#run:not(.off)) #tip { left: 50%; top: auto; bottom: calc(var(--b) + 10px); font-size: 11px; line-height: 1.35; border-radius: 8px; padding: 5px 9px; white-space: normal; width: max-content; text-align: center; max-width: min(320px,calc(100 * var(--vw) - 2 * max(var(--l),var(--r)) - 425px * var(--k))); }
   #hud:has(#toast.show) #tip { display: none; }
   #caption:not(.big) { left: var(--l); bottom: 51%; } #caption .cn { font-size: 25px; } #caption .en { font-size: 9px; margin-top: 5px; }
   #hud.calm:not(.ult) > #arms, #hud.calm:not(.ult) > #track { opacity: .9; }

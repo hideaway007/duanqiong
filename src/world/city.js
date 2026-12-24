@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { pbr, depthMat, G } from '../gfx/core.js';
 import { FACADE } from './facade.js';
+import { TOUCH } from '../device.js';
 import { LIMITS } from '../config.js';
 import { rng, clamp, rand, TAU } from '../util.js';
 
@@ -41,9 +42,9 @@ function hullGeo() { // 四面墙 + 双坡屋顶（平屋顶时坡高为 0），
 }
 
 export class City {
-  constructor(scene, M, fx, extra = []) {
+  constructor(scene, M, fx, extra = [], stream = TOUCH) {
     this.M = M; this.fx = fx; this.kills = 0; this.now = 0; this.onScore = null; this.onCollapse = null; this.groups = []; this.active = []; this.attach = new Map(); this.budget = { debris: 60, puff: 30 };
-    this.collect(extra); this.hash(); this.buildHulls(scene); this.buildCells(scene);
+    this.collect(extra); this.hash(); this.buildHulls(scene, stream); this.buildCells(scene);
   }
 
   // ---------- 汇总所有建筑（真实、镜像延伸、高架构件） ----------
@@ -68,31 +69,82 @@ export class City {
   // 平面形状拆成若干矩形（单位：相对楼宽 -0.5..0.5）
   parts(k) { const q = this.o.mk[k]; if (q < 0) return null; const m = this.masks[q]; if (m.P !== undefined) return m.P; const { nx, nz } = m, g = m.rows.slice(), P = []; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { if (!(g[j] >> i & 1)) continue; let e = i; while (e + 1 < nx && g[j] >> (e + 1) & 1) e++; let bits = 0; for (let t = i; t <= e; t++) bits |= 1 << t; let f = j; while (f + 1 < nz && (g[f + 1] & bits) === bits) f++; for (let t = j; t <= f; t++) g[t] &= ~bits; P.push([i / nx - 0.5, (e + 1) / nx - 0.5, j / nz - 0.5, (f + 1) / nz - 0.5]); } return (m.P = P.length ? P : null); }
 
-  buildHulls(scene) {
-    const { M, o, n } = this, r = rng(77); this.cx = Math.ceil(2 * M.X / CH); this.cz = Math.ceil(2 * M.Z / CH); const NC = this.cx * this.cz, keys = new Float64Array(n); this.chunkOf = new Uint16Array(n);
+  buildHulls(scene, stream) {
+    const { M, o, n } = this, random = rng(77); this.cx = Math.ceil(2 * M.X / CH); this.cz = Math.ceil(2 * M.Z / CH); const NC = this.cx * this.cz, keys = new Float64Array(n); this.chunkOf = new Uint16Array(n);
     for (let k = 0; k < n; k++) { const c = clamp(Math.floor((o.z[k] + M.Z) / CH), 0, this.cz - 1) * this.cx + clamp(Math.floor((o.x[k] + M.X) / CH), 0, this.cx - 1); this.chunkOf[k] = c; const v = k >= this.nReal ? 14000 : (o.h[k] + o.rh[k]) ** 2 * Math.sqrt(o.w[k] * o.d[k]); keys[k] = (c * 4096 + 4095 - Math.min(4095, Math.floor(Math.log2(v + 1) * 180))) * 1048576 + k; } keys.sort();
     this.is = new Int32Array(n); this.ic = new Uint8Array(n); const base = hullGeo(), opt = { key: 'hull', vertPars: HULL_V, vertNormal: HULL_N, vertMain: HULL_M, fragPars: FRAG_P, fragColor: fragMain(false, false) }; this.mFast = pbr(opt); this.mCut = pbr({ ...opt, key: 'hullcut', fragColor: fragMain(false, true) }); const dm = this.hDepth = depthMat({ key: 'hull', vertPars: HULL_V, vertNormal: HULL_N, vertMain: HULL_M });
-    this.chunks = []; this.subs = new Map(); const A = [], Bq = [], C = [], D = []; let i = 0, total = 0;
-    for (let c = 0; c < NC; c++) {
+    this.chunks = []; this.subs = new Map(); const A = [], Bq = [], C = [], D = []; let i = 0;
+    this.instances = 0;
+    // 手机先画原本可见的楼。完整碰撞索引从一开始就可用，飞近、传送或破坏时同步补齐。
+    const build = (c, region, end = n) => {
+      const full = !region || end === region.end;
+      const r = region ? rng(77, region.offset) : random;
+      if (region) i = region.start;
       A.length = Bq.length = C.length = D.length = 0; let m = 0; const L = { mid: 0, far: 0, vfar: 0 }, sub = []; let top = 30;
       const inst = (k, p, x = 0, z = 0, w = o.w[k], d = o.d[k], y = o.y[k], h = o.h[k], st = o.sty[k], rh = o.rh[k]) => { A.push(o.x[k] + x * o.c[k] - z * o.s[k], o.z[k] + x * o.s[k] + z * o.c[k], y, h); Bq.push(w, d, o.c[k], o.s[k]); C.push(st, rh, o.busy[k], 0); D.push(p[0], p[1], p[2], p[3]); return m++; };
-      for (; i < n; i++) { const kk = keys[i], ck = Math.floor(kk / 1048576 / 4096); if (ck !== c) break; const k = kk % 1048576, ps = this.parts(k) || FULL; this.is[k] = m; this.ic[k] = ps.length; for (const p of ps) inst(k, p); top = Math.max(top, o.y[k] + o.h[k]); const v = (o.h[k] + o.rh[k]) ** 2 * Math.sqrt(o.w[k] * o.d[k]); if (k >= this.nReal || v > 700) L.mid = m; if (k >= this.nReal || v > 3800) L.far = m; if (v > 16000 && k < this.nReal) L.vfar = m;
-        if (k < this.nReal && o.h[k] > 11 && o.sty[k] < 4) sub.push(k); }
-      L.nb = m; if (!m) continue;
+      for (; i < end; i++) { const kk = keys[i], ck = Math.floor(kk / 1048576 / 4096); if (ck !== c) break; const k = kk % 1048576, ps = this.parts(k) || FULL; this.is[k] = m; this.ic[k] = ps.length; for (const p of ps) inst(k, p); top = Math.max(top, o.y[k] + o.h[k]); const v = (o.h[k] + o.rh[k]) ** 2 * Math.sqrt(o.w[k] * o.d[k]); if (k >= this.nReal || v > 700) L.mid = m; if (k >= this.nReal || v > 3800) L.far = m; if (v > 16000 && k < this.nReal) L.vfar = m;
+        if (full && k < this.nReal && o.h[k] > 11 && o.sty[k] < 4) sub.push(k); }
+      L.nb = m; if (!m) return;
+      const prev = this.chunks[c];
+      if (prev) { scene.remove(prev.mesh); prev.g.dispose(); this.instances -= prev.m; }
       for (const k of sub) { // 屋顶机房、冷却塔、广告架
         const s0 = m, mn = Math.min(o.w[k], o.d[k]), H = o.h[k]; if (mn < 6) continue; const P = this.parts(k), pick = () => { if (!P) return [(r() - 0.5) * 0.5, (r() - 0.5) * 0.5]; const q = P[(r() * P.length) | 0]; return [(q[0] + q[1]) / 2, (q[2] + q[3]) / 2]; };
         if (H > 70 && !P) inst(k, FULL[0], 0, 0, o.w[k] * (0.55 + r() * 0.3), o.d[k] * (0.55 + r() * 0.3), H, 4 + r() * 6, 7.02 + r() * 0.9, 0); else { const [a, b] = pick(); inst(k, FULL[0], a * o.w[k], b * o.d[k], Math.max(3, mn * (0.22 + r() * 0.16)), Math.max(3, mn * (0.24 + r() * 0.2)), H, 2.6 + r() * 2.4, 7.02 + r() * 0.9, 0); }
         const ne = Math.min(5, (o.w[k] * o.d[k] / 260) | 0); for (let e = 0; e < ne; e++) { const [a, b] = pick(), sp = P ? 5 : 0; inst(k, FULL[0], a * o.w[k] + (r() - 0.5) * sp, b * o.d[k] + (r() - 0.5) * sp, 1.6 + r() * 3.6, 1.4 + r() * 2.2, H, 1.3 + r() * 1.8, 7.02 + r() * 0.9, 0); }
         this.subs.set(k, [s0, m - s0]); }
-      const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.attributes.position); g.setAttribute('normal', base.attributes.normal); const at = (nm, a) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(a), 4); g.setAttribute(nm, q); return q; }; at('iA', A); at('iB', Bq); const cA = at('iC', C); at('iD', D); g.instanceCount = m; total += m;
-      const x = ((c % this.cx) + 0.5) * CH - M.X, z = (((c / this.cx) | 0) + 0.5) * CH - M.Z, mesh = new THREE.Mesh(g, this.mFast); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, top / 2, z), Math.hypot(CH * 0.72, top / 2)); mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = dm; mesh.matrixAutoUpdate = false; scene.add(mesh); const ck = this.chunks[c] = { mesh, g, cA, ...L, m, x, z, top }; mesh.onBeforeShadow = () => { ck.keep = g.instanceCount; g.instanceCount = Math.min(g.instanceCount, ck.nb); }; mesh.onAfterShadow = () => { g.instanceCount = ck.keep; }; // 屋顶小设备不参与投影
+      const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', base.attributes.position); g.setAttribute('normal', base.attributes.normal); const at = (nm, a) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(a), 4); g.setAttribute(nm, q); return q; }; at('iA', A); at('iB', Bq); const cA = at('iC', C); at('iD', D); g.instanceCount = m; this.instances += m;
+      const x = ((c % this.cx) + 0.5) * CH - M.X, z = (((c / this.cx) | 0) + 0.5) * CH - M.Z, mesh = new THREE.Mesh(g, this.mFast); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, top / 2, z), Math.hypot(CH * 0.72, top / 2)); mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = dm; mesh.matrixAutoUpdate = false; scene.add(mesh); const ck = this.chunks[c] = { mesh, g, cA, ...L, m, x, z, top, full, end }; mesh.onBeforeShadow = () => { ck.keep = g.instanceCount; g.instanceCount = Math.min(g.instanceCount, ck.nb); }; mesh.onAfterShadow = () => { g.instanceCount = ck.keep; }; // 屋顶小设备不参与投影
+    };
+    if (!stream) { for (let c = 0; c < NC; c++) build(c); return; }
+
+    // 预先记录每个距离档的末尾与屋顶随机序列位置。装载次序不影响楼形和屋顶细节。
+    const regions = this.regions = [];
+    let offset = 0;
+    for (let j = 0; j < n; j++) {
+      const k = keys[j] % 1048576, c = this.chunkOf[k], h = o.h[k], area = o.w[k] * o.d[k];
+      const v = (h + o.rh[k]) ** 2 * Math.sqrt(area);
+      const region = regions[c] ??= {
+        start: j, mid: j, far: j, vfar: j, top: 30, offset,
+        x: (c % this.cx + 0.5) * CH - M.X, z: (Math.floor(c / this.cx) + 0.5) * CH - M.Z,
+      };
+      region.end = j + 1; region.top = Math.max(region.top, o.y[k] + h);
+      if (k >= this.nReal || v > 700) region.mid = j + 1;
+      if (k >= this.nReal || v > 3800) region.far = j + 1;
+      if (k < this.nReal && v > 16000) region.vfar = j + 1;
+      if (k < this.nReal && h > 11 && o.sty[k] < 4 && Math.min(o.w[k], o.d[k]) >= 6) {
+        const mask = !!this.parts(k);
+        offset += (mask ? 5 : h > 70 ? 4 : 6) + Math.min(5, Math.floor(area / 260)) * (mask ? 7 : 8);
+      }
     }
-    this.instances = total;
+    this.fillChunk = (c, end = regions[c].end) => {
+      const region = regions[c], old = this.chunks[c];
+      if (old?.full || end <= (old?.end ?? region.start)) return;
+      build(c, region, old ? region.end : end);
+    };
   }
-  hull(k, on) { const c = this.chunks[this.chunkOf[k]], a = c.cA, w = (s, n) => { for (let i = s; i < s + n; i++) a.array[i * 4 + 2] = on ? this.o.busy[k] : -1; a.addUpdateRange(s * 4, n * 4); a.needsUpdate = true; }; w(this.is[k], this.ic[k]); const s = this.subs.get(k); if (s) w(s[0], s[1]); const t = this.attach.get(k); if (t) for (const f of t) f(on); }
+  // 出生区域优先，其余街区在帧间分批完成。已经画出的远景始终使用原有距离档。
+  streamAround(cam, q) {
+    const regions = this.regions;
+    let nearest, best = Infinity;
+    for (let c = 0; c < regions.length; c++) {
+      const region = regions[c];
+      if (!region || this.chunks[c]?.full) continue;
+      const dx = Math.max(0, Math.abs(cam.x - region.x) - CH / 2), dz = Math.max(0, Math.abs(cam.z - region.z) - CH / 2);
+      const d = Math.hypot(dx, dz, Math.max(0, cam.y - region.top) * 0.8) / q;
+      this.fillChunk(c, d < 1700 ? region.end : d < 3200 ? region.mid : d < 5600 ? region.far : region.vfar);
+      if (!this.chunks[c]?.full && d < best) { best = d; nearest = c; }
+    }
+    if (nearest !== undefined) this.fillChunk(nearest);
+    else { this.regions = null; this.fillChunk = null; }
+  }
+  hull(k, on) {
+    const index = this.chunkOf[k];
+    this.fillChunk?.(index);
+    const c = this.chunks[index], a = c.cA, w = (s, n) => { for (let i = s; i < s + n; i++) a.array[i * 4 + 2] = on ? this.o.busy[k] : -1; a.addUpdateRange(s * 4, n * 4); a.needsUpdate = true; }; w(this.is[k], this.ic[k]); const s = this.subs.get(k); if (s) w(s[0], s[1]); const t = this.attach.get(k); if (t) for (const f of t) f(on); }
 
   // 按距离决定每个街区画多少栋：远处只画大楼；贴近镜头的街区用可镂空材质
   lod(cam, q = 1) {
+    if (this.regions) this.streamAround(cam, q);
     for (const c of this.chunks) { if (!c) continue; const dx = Math.max(0, Math.abs(cam.x - c.x) - CH / 2), dz = Math.max(0, Math.abs(cam.z - c.z) - CH / 2), d = Math.hypot(dx, dz, Math.max(0, cam.y - c.top) * 0.8) / q; c.g.instanceCount = d < 620 ? c.m : d < 1700 ? c.nb : d < 3200 ? c.mid : d < 5600 ? c.far : c.vfar; c.mesh.visible = c.g.instanceCount > 0; c.mesh.material = dx < 90 && dz < 90 ? this.mCut : this.mFast; }
   }
 

@@ -20,7 +20,7 @@ import { AudioEngine } from './audio.js';
 import { Hud } from './ui/hud.js';
 import { Run } from './run/run.js';
 import { loadBeasts } from './foe/model.js';
-import { models } from './gen/pool.js';
+import { models, cacheHits } from './gen/pool.js';
 import { loadMechs } from './mech/forge.js';
 import { settings, loadSettings, saveSettings } from './config.js';
 import { clamp, damp, smooth, rand } from './util.js';
@@ -33,7 +33,11 @@ class Game {
       else $('#load i').style.transform = `scaleX(${k})`;
       await pause();
     };
-    loadSettings(); installFog(); await step(0.03);
+    loadSettings();
+    const first = TOUCH ? clamp(settings.mech | 0, 0, MECHS.length - 1) : null;
+    this.cacheHits = cacheHits;
+    if (TOUCH) models(); // 在 WebGL 初始化时就开始取地图和首台机体。
+    installFog(); await step(0.03);
     const canvas = $('#view'), r = this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false, stencil: false });
     r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0, 1, 2); this.fxScene = new THREE.Scene();
@@ -50,18 +54,34 @@ class Game {
       this.world = new World();
       await Promise.all([this.world.build(r, this.scene, this.fxScene, this.fx, step), bake()]);
     };
-    await Promise.all([loadSkin(r), loadMechs(r), buildWorld()]);
+    const primary = first === null ? Promise.all([loadSkin(), loadMechs(r)])
+      : first === 0 ? loadSkin() : loadMechs(r, [MECHS[first].id]);
+    await Promise.all([primary, buildWorld()]);
     await step(0.90);
     const W = this.world; this.city = W.city; this.landmarks = W.landmarks; this.style = new Style(); this.audio = new AudioEngine(); this.rig = new CameraRig(view.w / view.h); Object.assign(this.fx, { city: this.city, dmg: W.dmg, traffic: W.traffic, ocean: W.ocean, cam: this.rig, audio: this.audio });
-    this.player = new Player(this.scene, this.fxScene, this.fx, this.city); this.player.audio = this.audio; this.targets = new Targets(this.scene, this.fx, this.city, this.player); this.input = new Input(canvas); this.combat = new Combat(this); this.post = new Post(r); this.run = new Run(this); this.hud = new Hud(this); if (TOUCH) this.touch = new Touch(this);
+    this.player = new Player(this.scene, this.fxScene, this.fx, this.city, first); this.player.audio = this.audio; this.targets = new Targets(this.scene, this.fx, this.city, this.player); this.input = new Input(canvas); this.combat = new Combat(this); this.post = new Post(r); this.run = new Run(this); this.hud = new Hud(this); if (TOUCH) this.touch = new Touch(this);
     this.targets.onKill = (t, by) => { this.gain(by || 'chain', { drone: 9, ship: 160 }[t.kind]); if (this.run.on) this.run.downed(t); }; this.targets.onCrash = (p) => { this.fx.bigBlast(p, 80); this.city.damageSphere(p, 44, { force: 120 }); this.flash([1, 0.93, 0.82], 0.4, 0.3); this.gain('chain', 90); }; this.city.onScore = (n, chain) => { if (chain) this.gain('chain', n * 0.35); };
     this.player.onSmash = (n, p) => { this.style.move('smash'); this.gain('smash', n); this.rig.shake(0.26); if ((this.smashT ?? 0) <= 0) { this.smashT = 0.3; this.audio.explosion(p, 16); this.fx.dust(p, 12, 6); this.fx.warp.shock(p, 5, 50, 0.4, 0.03); this.fx.burst(p, 20, 110, [9, 5, 2.4], null, 1, 0.12, 0.8); } this.player.vel.multiplyScalar(0.985); };
     this.player.onMorph = () => { this.mo = 1; this.expose(0.42); this.run.dash(); };
     this.player.onTower = (smash) => { if (!smash || (this.towT ?? 0) > 0) return; this.towT = 0.4; const p = this.player.center(new THREE.Vector3()); this.fx.burst(p, 60, 130, [12, 7, 3], null, 1, 0.14, 1); this.rig.shake(0.5); this.audio.explosion(p, 18); this.gain('smash', 12); this.landmarks.hurt((x, y, z) => Math.hypot(x - p.x, y - p.y, z - p.z) - 14, 2.5); };
     this.stops = []; this.scale = 1; this.fl = { c: [1, 1, 1], a: 0, d: 1, t: 1 }; this.ex = 1; this.hushT = 0; this.mode = 'title'; this.res = TOUCH ? 1 : 0.85; this.ft = 16; this.real = 0; this.goto(0); this.swapMech(clamp(settings.mech | 0, 0, MECHS.length - 1), true); this.hud.mech(); this.resize(); addEventListener('resize', () => { this.resize(); if (TOUCH) setTimeout(() => this.resize(), 300); });
-    $('#start').onclick = () => this.start('run'); $('#free').onclick = () => this.start('free'); $('#resume').onclick = () => this.start(); this.input.onLock = (l) => { if (!l && this.mode === 'play' && !this.input.fake) this.pause(); }; this.input.onEsc = () => { this.input.clear(); this.pause(); }; await step(0.93); await this.prewarm(step); await step(1); $('#load').classList.add('off'); delete window.dqBoot; $('#title').classList.remove('off'); r.setAnimationLoop((t) => this.frame(t)); this.armed = this.arm(); return this;
+    $('#start').onclick = () => this.start('run'); $('#free').onclick = () => this.start('free'); $('#resume').onclick = () => this.start(); this.input.onLock = (l) => { if (!l && this.mode === 'play' && !this.input.fake) this.pause(); }; this.input.onEsc = () => { this.input.clear(); this.pause(); }; await step(0.93); await this.prewarm(step); await step(1); $('#load').classList.add('off'); delete window.dqBoot; $('#title').classList.remove('off'); r.setAnimationLoop((t) => this.frame(t)); this.armed = this.arm();
+    // 自由飞行不等巨兽，出击不等备用机。但自动接替和暂停设置共用同一批机体。
+    this.reserve = TOUCH ? this.prepareReserves(first) : Promise.resolve();
+    return this;
   }
-  // 启动时把每种特效都画一次，避免第一次出招时现场编译着色器而卡顿
+  async prepareReserves(first) {
+    for (let offset = 1; offset < MECHS.length; offset++) {
+      const i = (first + offset) % MECHS.length;
+      await new Promise(requestAnimationFrame);
+      if (i === 0) await loadSkin();
+      else await loadMechs(this.renderer, [MECHS[i].id], true);
+      await new Promise(requestAnimationFrame);
+      this.player.install(i);
+      this.combat.install(i);
+      this.hud.refreshMechs();
+    }
+  }
   // 巨兽算好后装进游戏，编译着色器、往离屏缓冲画一遍把网格传给显卡，免得它们第一次出现时卡一下
   async arm() {
     await loadBeasts(); await pause(); this.run.arm(); const r = this.renderer, cam = this.rig.cam, L = [...Object.values(this.run.beasts).map((b) => b.B.mesh), this.run.nests[0].m];
@@ -71,6 +91,7 @@ class Game {
   // 点了出击但巨兽还没算好：盖上载入页等一下
   async wake() { if (this.awake) return; const L = $('#load'); L.querySelector('p').textContent = '正在唤醒巨兽'; L.classList.remove('off'); try { await this.armed; } finally { L.classList.add('off'); } }
   async prewarm(step) {
+    if (TOUCH) this.city.lod(this.player.pos, 1.2);
     const p = this.player.center(new THREE.Vector3()).add({ x: 0, y: 60, z: 0 }), F = new THREE.Vector3(0, 0, 1), C = this.combat, fx = this.fx; C.kits.forEach((k) => k.show(true)); this.run.show(true); this.targets.rm.visible = true; this.player.mechs.forEach((m) => { m.show(true); m.bits.forEach((b) => { b.visible = true; }); }); fx.shells.L.forEach((s) => { s.m.visible = true; }); fx.debris.spawn(p.x, p.y, p.z, 0, 0, 0, 1, 0x888888, 1, 0); fx.debris.cars.put(p.x, p.y, p.z, 0, 0, 0, 1, 1, 1, 0x888888, 1); fx.smoke.add(p.x, p.y, p.z, 0, 0, 0, { life: 1, s0: 1, s1: 2, heat: 1 }); fx.warp.shock(p, 1, 4, 1, 0.001); const k = this.city.near(p.x, p.z, 400)[0]; if (k !== undefined) this.city.activate(k);
     for (const T of [fx.trails, fx.smokeTrails]) { const t = T.create({ life: 9 }); for (let i = 0; i < 4; i++) T.push(t, p.x + i * 4, p.y, p.z); T.end(t); } fx.bolts.begin(); fx.bolts.put(p, F, 5, 0.2, [1, 1, 1], 0.01); fx.bolts.flush(); this.rig.update(0.016, this.player, this.city); fx.update(0.016, this.rig.cam); this.city.update(0.016); const mats = [this.city.mFast, this.city.mCut];
     // Submit the shader programs together, before the first draw forces a wait.
@@ -87,8 +108,11 @@ class Game {
       await Promise.all(jobs);
     }
     await step(0.98);
-    for (const a of [0, 1]) { this.world.update(0, this.rig.cam.position, this.rig.dir, this.renderer); this.city.chunks.forEach((c, i) => { if (c) c.mesh.material = mats[(i + a) % 2]; }); this.renderer.shadowMap.needsUpdate = true; this.render(); }
-    C.kits.forEach((k) => k.show(false)); this.run.show(false); this.targets.rm.visible = false; this.player.mechs.forEach((m) => m.show(false)); this.player.mech.show(true); fx.shells.L.forEach((s) => { s.m.visible = false; }); fx.clear(); this.rebuild(true); const gl = this.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    for (const a of TOUCH ? [0] : [0, 1]) { this.world.update(0, this.rig.cam.position, this.rig.dir, this.renderer); this.city.chunks.forEach((c, i) => { if (c) c.mesh.material = mats[(i + a) % 2]; }); this.renderer.shadowMap.needsUpdate = true; this.render(); }
+    C.kits.forEach((k) => k.show(false)); this.run.show(false); this.targets.rm.visible = false; this.player.mechs.forEach((m) => m.show(false)); this.player.mech.show(true); fx.shells.L.forEach((s) => { s.m.visible = false; }); fx.clear(); this.rebuild(true);
+    if (!TOUCH) {
+      const gl = this.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    }
   }
   // ---- 画面节奏控制 ----
   // 顿帧很短，而且隔一会儿才允许一次，连续爆炸时画面保持流畅
@@ -100,7 +124,7 @@ class Game {
     const P = this.player, C = this.combat; if (this.run.on && !this.run.vit.alive(i)) { if (!quiet) this.hud.toast(`「${MECHS[i].name}」已经损毁`); return; } if (i === P.mi || this.swapT || (C.act?.name === 'ult' && !quiet)) return; if (C.act) C.end(); C.locking = false; C.locks.length = 0; settings.mech = i; if (quiet) { P.setMech(i); this.hud?.mech(); return; } saveSettings(); P.glt = 1; this.audio.play('swap'); this.swapT = { i, t: 0.15 };
   }
   swapStep(dt) {
-    const s = this.swapT, P = this.player; if (!s) return; P.glt = 1; if ((s.t -= dt) > 0) return; this.swapT = null; P.setMech(s.i); P.glt = 1.4; const c = P.center(new THREE.Vector3()), D = P.def.dash, fx = this.fx; fx.bars(c, 30, 11, 0.4); fx.sparks.star(c, 36, D.c.map((v) => v * 0.55), 0.3); fx.sparks.glow(c, 20, D.a.map((v) => v * 0.6), 0.25); fx.warp.shock(c, 4, 70, 0.5, 0.03); fx.burst(c, 40, 90, D.c.map((v) => v * 3), null, 1, 0.1, 0.6); this.rig.shake(0.25); this.expose(0.2); this.caption(P.def.name, P.def.en); this.hud.mech(); this.swapped = true; this.run.inv = Math.max(this.run.inv, 0.5);
+    const s = this.swapT, P = this.player; if (!s || !this.combat.kits[s.i]) return; P.glt = 1; if ((s.t -= dt) > 0) return; this.swapT = null; P.setMech(s.i); P.glt = 1.4; const c = P.center(new THREE.Vector3()), D = P.def.dash, fx = this.fx; fx.bars(c, 30, 11, 0.4); fx.sparks.star(c, 36, D.c.map((v) => v * 0.55), 0.3); fx.sparks.glow(c, 20, D.a.map((v) => v * 0.6), 0.25); fx.warp.shock(c, 4, 70, 0.5, 0.03); fx.burst(c, 40, 90, D.c.map((v) => v * 3), null, 1, 0.1, 0.6); this.rig.shake(0.25); this.expose(0.2); this.caption(P.def.name, P.def.en); this.hud.mech(); this.swapped = true; this.run.inv = Math.max(this.run.inv, 0.5);
   }
   // 切换白天和黄昏：飞行中和标题页太阳会真的移过去；暂停时画面不走，直接换好再画一帧
   setSky(v) { if (settings.sky === v) return; settings.sky = v; saveSettings(); this.hud.when(); if (this.mode !== 'pause') return; this.run.sky(9); for (let i = 0; i < 3; i++) this.step(1 / 240); this.post.first = false; this.render(); }
@@ -114,7 +138,7 @@ class Game {
   begin() { if (this.mode === 'play') return; const kind = this.pend || (this.mode === 'title' ? 'free' : null); this.pend = null; this.mode = 'play'; this.audio.pause(false); $('#title').classList.add('off'); $('#pause').classList.add('off'); this.hud.visible(true); this.input.clear(); this.input.dx = this.input.dy = 0; if (!kind) return; if (this.city.kills || kind === 'run') this.rebuild(true); this.revive(); this.goto(0); if (kind !== 'run') { this.run.stop(); return; } const P = this.player.pos, S = this.run.sea; P.x = S.x; P.z = S.z; this.rig.focus.set(P.x, P.y + 12.5, P.z); const n = this.run.sites[2]; this.player.yaw = this.rig.yaw = Math.atan2(n.x - P.x, n.z - P.z); this.run.start(); }
   revive() { this.player.mech.show(true); this.player.flames.mesh.visible = true; }
   toTitle() { this.run.stop(); if (this.combat.act) this.combat.end(); this.rebuild(true); this.revive(); this.stops.length = 0; this.mode = 'title'; this.goto(0); this.hud.visible(false); this.hud.x.clearRect(0, 0, 1e5, 1e5); $('#pause').classList.add('off'); $('#title').classList.remove('off'); this.audio.pause(false); }
-  pause() { if (this.mode !== 'play') return; this.mode = 'pause'; $('#pause').classList.remove('off'); this.hud.visible(false); this.hud.x.clearRect(0, 0, 1e5, 1e5); this.audio.pause(true); }
+  pause() { if (this.mode !== 'play') return; this.mode = 'pause'; if (TOUCH) this.hud.refreshMechs(); $('#pause').classList.remove('off'); this.hud.visible(false); this.hud.x.clearRect(0, 0, 1e5, 1e5); this.audio.pause(true); }
   rebuild(quiet) { this.world.rebuild(); this.fx.clear(); this.targets.reset(); if (quiet) return; this.audio.play('rebuild'); this.caption('重建', 'CITY RESTORED'); this.flash([0.85, 0.92, 1], 0.6, 0.7); }
 
   resize() { const w = view.w, h = view.h, dpr = Math.min(devicePixelRatio || 1, 1.6) * this.res, k = dpr * Math.min(1, Math.sqrt((LITE ? 1.1e6 : 2.5e6) / (w * h * dpr * dpr))); this.renderer.setSize(Math.round(w * k), Math.round(h * k), false); this.post.setSize(w * k, h * k); this.rig.cam.aspect = w / h; this.rig.cam.updateProjectionMatrix(); this.hud?.resize(); }
@@ -124,7 +148,7 @@ class Game {
   step(rdt) {
     this.real += rdt; let sc = 1; for (let i = this.stops.length - 1; i >= 0; i--) { const s = this.stops[i]; s.d -= rdt; sc = Math.min(sc, s.s); if (s.d <= 0) this.stops.splice(i, 1); } this.scale = sc < this.scale ? sc : damp(this.scale, sc, 16, rdt); if (this.mode === 'pick') this.scale = sc = 0.02; const dt = rdt * this.scale, play = this.mode === 'play', inp = play && !this.run.cine && this.run.state !== 'lost' ? this.input : null, P = this.player, C = this.combat, R = this.rig; G.time.value += dt; this.smashT = Math.max(0, (this.smashT ?? 0) - rdt); this.towT = Math.max(0, (this.towT ?? 0) - rdt);
     if (this.mode === 'pick') this.hud.rh.pickInput(this.input, rdt);
-    if (play) { const [dx, dy] = this.input.look(), a = C.act, k = a?.name === 'ult' ? (a.t > 3.1 ? 0.35 : 0.6) : a?.name === 'cannon' && a.st === 'fire' ? 0.5 : 1; R.look(dx, dy, k); C.follow(rdt, dx * k, dy * k, !this.run.cine && this.run.state !== 'lost' && !P.sub); if (this.input.take('KeyV', 0.1) || this.input.take('M1', 0.1)) C.toggleTrack(); if (this.input.take('Tab', 0.1) && settings.track) { const o = C.seek(180, C.trk?.o); if (o) C.setTrack(o); } for (let i = 0; i < MECHS.length; i++) if (this.input.take('Digit' + (i + 1), 0.1)) this.swapMech(i); if (this.input.take('KeyH', 0.1)) this.hud.clean = !this.hud.clean; if (this.input.take('KeyT', 0.1) && a?.name !== 'ult' && !this.run.on) this.rebuild(); }
+    if (play) { const [dx, dy] = this.input.look(), a = C.act, k = a?.name === 'ult' ? (a.t > 3.1 ? 0.35 : 0.6) : a?.name === 'cannon' && a.st === 'fire' ? 0.5 : 1; R.look(dx, dy, k); C.follow(rdt, dx * k, dy * k, !this.run.cine && this.run.state !== 'lost' && !P.sub); if (this.input.take('KeyV', 0.1) || this.input.take('M1', 0.1)) C.toggleTrack(); if (this.input.take('Tab', 0.1) && settings.track) { const o = C.seek(180, C.trk?.o); if (o) C.setTrack(o); } if (!TOUCH) for (let i = 0; i < MECHS.length; i++) if (this.input.take('Digit' + (i + 1), 0.1)) this.swapMech(i); if (this.input.take('KeyH', 0.1)) this.hud.clean = !this.hud.clean; if (this.input.take('KeyT', 0.1) && a?.name !== 'ult' && !this.run.on) this.rebuild(); }
     this.swapStep(rdt); R.forward(R.dir); C.update(dt, this.swapT ? null : inp); P.update(dt, inp, R); this.city.update(dt); this.landmarks.update(dt); this.targets.update(C.still ? 0 : dt); this.run.update(dt, rdt); if (this.style.update(rdt)) this.audio.play('rank', null, this.style.rank);
     if (this.mode === 'title') { const a = P.yaw + Math.PI + 0.42 + 0.20 * Math.sin(this.real * 0.11), c = P.center(this.tmp), sx = Math.sin(a), cz = Math.cos(a); R.cine = { snap: true, pos: c.clone().add(new THREE.Vector3(sx * P.def.dist * 0.94, -3.6 + Math.sin(this.real * 0.17) * 1.2, cz * P.def.dist * 0.94)), look: c.clone().add(new THREE.Vector3(cz * -3.4, 1.6, sx * 3.4)), fov: 46 }; }
     this.cp ??= new THREE.Vector3(); this.cp.copy(R.cam.position); R.update(rdt, P, this.city); if (this.cp.distanceTo(R.cam.position) > 40) this.post.first = false; this.windLines(dt); G.player.value.set(P.pos.x, P.pos.y + 10, P.pos.z); this.fx.update(dt, R.cam); { const o = this.world.ocean; o.update(dt, R.cam.position, P.pos); } this.world.update(dt, R.cam.position, R.cine ? this.view() : R.dir, this.renderer, R.cam.fov < 50 ? 1.2 : 1); this.audio.update(rdt, R, P, Math.max(this.style.rank, this.run.tension), C.act?.name === 'ult'); this.audio.pulse(this.run.on && this.mode === 'play' && this.run.vit.hp[P.mi] > 0 ? this.run.vit.hp[P.mi] / this.run.vit.max : 1);
@@ -139,6 +163,6 @@ class Game {
 function fatal(msg) { const f = $('#fatal'); f.classList.remove('off'); f.textContent = msg; }
 // 单文件版里后台线程跑的也是这份代码，那边没有页面，不能启动游戏
 if (typeof document !== 'undefined') (async () => {
-  try { const t = document.createElement('canvas').getContext('webgl2'); if (!t || typeof WebAssembly === 'undefined') throw new Error('unsupported'); const g = window.__game = await new Game().load(); window.shown = true; await g.armed; window.ready = true; }
+  try { const t = document.createElement('canvas').getContext('webgl2'); if (!t || typeof WebAssembly === 'undefined') throw new Error('unsupported'); const g = window.__game = await new Game().load(); window.shown = true; await Promise.all([g.armed, g.reserve]); window.ready = true; }
   catch (e) { console.error(e); fatal(e.message === 'unsupported' ? '这个浏览器版本太旧，或没有开启 WebGL 2，游戏无法运行。请用新版 Chrome 或 Edge 打开，并确认硬件加速已开启。' : `启动失败：${e.message}`); }
 })();

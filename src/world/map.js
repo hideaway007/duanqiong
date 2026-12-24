@@ -14,7 +14,7 @@ export async function loadMap() {
   M.isWater = (x, z) => (Math.abs(x) < M.X && Math.abs(z) < M.Z ? M.water(x, z) : far(x, z)) > 0.5;
   const HUBS = [[139.703, 35.6945, 520], [139.7005, 35.6595, 520], [139.7714, 35.6997, 420], [139.765, 35.6717, 560], [139.7585, 35.666, 420], [139.7315, 35.6628, 380], [139.7745, 35.7085, 420], [139.7705, 35.6917, 420], [139.7236, 35.6262, 260], [139.71, 35.6467, 300], [139.7365, 35.629, 260], [139.7671, 35.6812, 420], [139.6995, 35.6896, 460]].map(([a, b, r]) => [...M.ll(a, b), r]);
   // 商业繁华程度 0..1：决定霓虹、店面和行人灯光
-  M.busy = (x, z) => { let s = 0; for (const [a, b, r] of HUBS) { const d = Math.hypot(x - a, z - b); s = Math.max(s, 1 - (d / r - 0.35) / 1.4); } return Math.max(0, Math.min(1, s)); };
+  M.busy = (x, z) => { let s = 0; for (const [a, b, r] of HUBS) { if (Math.abs(x - a) >= 1.35 * r || Math.abs(z - b) >= 1.35 * r) continue; const d = Math.hypot(x - a, z - b); s = Math.max(s, 1 - (d / r - 0.35) / 1.4); } return Math.max(0, Math.min(1, s)); };
   return M;
 }
 // 折线的镜像副本，让道路和铁路延伸到真实地图之外

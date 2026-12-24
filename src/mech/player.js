@@ -19,13 +19,20 @@ const ZM = new THREE.Matrix4().makeScale(0, 0, 0);
 export const MECHS = [XUAN, LIU, BAI];
 
 export class Player {
-  constructor(scene, fxScene, fx, city) {
-    this.fx = fx; this.city = city; this.mechs = MECHS.map((d) => { const m = assemble(scene, d, d.forged ? forged(d.id) : null); m.poser = new Poser(m.allBones, d.poses); m.show(false); return m; }); this.flames = new Flames(fxScene, Math.max(...MECHS.map((d) => d.noz.length)));
+  constructor(scene, fxScene, fx, city, first = null) {
+    this.fx = fx; this.city = city; this.scene = scene; this.mechs = [];
+    MECHS.forEach((_, i) => { if (first === null || first === i) this.install(i); });
+    this.flames = new Flames(fxScene, Math.max(...MECHS.map((d) => d.noz.length)));
     this.pos = new THREE.Vector3(0, 60, 0); this.vel = new THREE.Vector3(); this.yaw = 0.5; this.grounded = false; this.boostK = 0; this.boosting = false; this.dashT = 0; this.bank = 0; this.lean = 0; this.roll = 0; this.spin = 0;
     this.phase = 0; this.jumpT = 0; this.landT = 0; this.air = 1; this.bob = 0; this.thrust = 0; this.brakeT = 0; this.moveL = new THREE.Vector3(); this.throttle = { main: 0, leg: 0, side: 0, front: 0, back: 0, wing: 0, jet: 0, core: 0 }; this.jetK = 0; this.wk = 0; this.twirl = 0; this.glt = 0; this.lit = 0;
     this.action = null; this.stiff = 90; this.locked = false; this.offs = { gun: 0, rifle: 0 }; this.boostT = 0; this.cruise = FLY.boost; this.hot = 0; this.aimDir = new THREE.Vector3(0, 0, 1); this.smashCool = 0; this.wingHide = 0; this.squash = 0;
-    this.tips = WINGS.map((n, i) => ({ n, L: 1, s: i < 3 ? 1 : -1, tr: null })); this.mi = -1; this.setMech(0);
+    this.tips = WINGS.map((n, i) => ({ n, L: 1, s: i < 3 ? 1 : -1, tr: null })); this.mi = -1; this.setMech(first ?? 0);
     this.onSmash = null; this.audio = null; this.cam = null;
+  }
+  install(i) {
+    const d = MECHS[i], m = assemble(this.scene, d, d.forged ? forged(d.id) : null);
+    m.poser = new Poser(m.allBones, d.poses); m.show(false);
+    this.mechs[i] = m;
   }
   // 换机体：骨架、姿态、喷口、配色一起换，位置和速度保持不变
   setMech(i) {

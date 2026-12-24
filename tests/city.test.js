@@ -33,3 +33,20 @@ test('高架桥面也能被炸断', () => { const c = make([{ x: 500, z: 0, r: 0
 test('重建后所有楼恢复完好，资源归零', () => {
   const c = make(); c.damageCapsule(V(-80, 20, 0), V(400, 20, 0), 12); run(c, 2); c.rebuild(); assert.equal(c.active.length, 0); for (const x of [0, 120, 240]) assert.ok(c.solid(x, 20, 0)); assert.equal(c.free.length, 1); assert.equal(c.fg.length, 255);
 });
+test('分批装载保留原有房屋和屋顶，远处尚未绘制的楼也能受击', () => {
+  const create = (stream) => {
+    const m = world();
+    m.b.x[1] += 3100; m.b.x[2] += 4100; m.b.x[4] += 4600; m.b.x[5] += 6200;
+    return new City(new THREE.Scene(), m, {}, [], stream);
+  };
+  const all = create(false), mobile = create(true);
+  assert.ok(mobile.solid(6440, 30, 130));
+  assert.ok(mobile.damageSphere(V(6440, 30, 130), 12) > 0);
+  const c = create(true);
+  for (let i = 0; i < 10 && c.regions; i++) c.lod(V(0, 40, 0));
+  assert.equal(c.regions, null);
+  assert.equal(c.instances, all.instances);
+  all.chunks.forEach(({ g }, k) => {
+    for (const key of ['iA', 'iB', 'iC', 'iD']) assert.deepEqual(c.chunks[k].g.attributes[key].array, g.attributes[key].array);
+  });
+});

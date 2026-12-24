@@ -1,6 +1,5 @@
 // 触点在按下时确定用途，滑过别的按钮时不抢手指。竖屏锁定时统一在横屏坐标系处理。
 import { view } from './device.js';
-import { MECHS } from './mech/player.js';
 
 const $ = (s) => document.querySelector(s);
 const paths = {
@@ -32,10 +31,9 @@ export class Touch {
         <div data-k="Space" aria-label="上升">${icon('up')}升</div>
         <div data-k="KeyC" aria-label="下降">${icon('down')}降</div>
       </div>
-      <div id="chips">${MECHS.map((d, i) => `<div data-k="Digit${i + 1}" style="--c:${d.ui.hot}">${d.name}</div>`).join('')}</div>
       <div id="next" data-k="Tab" aria-label="切换目标">${icon('next')}换目标</div>
       <div id="halt" data-a="halt" aria-label="暂停"><i></i><i></i></div>`);
-    $('#track').dataset.k = 'KeyV';
+    $('#track').hidden = true;
     this.stick = $('#stick'); this.knob = $('#stick i'); this.dash = $('[data-k="TouchDash"]');
     this.up = $('[data-k="Space"]'); this.downKey = $('[data-k="KeyC"]');
     $('#title .go').insertAdjacentHTML('afterend', '<p class="pilot">左手推杆移动，推到底加速　·　右手滑动瞄准，按住连射</p>');
@@ -82,7 +80,7 @@ export class Touch {
     const el = e.target.closest?.('[data-k],[data-a]'), [x, y] = view.at(e);
     e.preventDefault();
     if (el?.dataset.a) { this.I.onEsc(); return; }
-    // 技能和换机按钮会重建，捕获放在不随换机移除的节点上。
+    // 换机时技能按钮会重建，捕获放在不随换机移除的节点上。
     try { document.body.setPointerCapture(e.pointerId); } catch { /* 旧版浏览器仍由 window 接收 */ }
     const f = { x, y }; this.F.set(e.pointerId, f);
     if (el) {
