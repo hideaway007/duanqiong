@@ -66,7 +66,7 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #hud [data-k] > *, #halt > * { pointer-events: none; }
   #hud [data-k], #halt { touch-action: none; }
   #hud [data-k] svg { display: block; width: 23px; height: 23px; filter: drop-shadow(0 1px 2px #04162ac9); }
-  /* 急闪与锁定并排，位于右手技能扇区的左下缘。 */
+  /* 最右一列留给大招和急闪，沿用原来的安全区和缩放比例。 */
   #arms { left: auto; right: var(--r); bottom: var(--b); width: 256px; height: 202px; display: block; transform: scale(var(--k)); transform-origin: 100% 100%; }
   #arms div, #tb div, #halt { position: absolute; display: grid; place-content: center; justify-items: center; padding: 0; gap: 2px; width: 54px; height: 54px; border-radius: 50%; color: #f3fbff; background: var(--glass); box-shadow: 0 2px 8px #0003, inset 0 0 0 1.3px #d4f6ff9c, inset 0 0 14px #68d6ff25; font: 700 12px/1 var(--sans); }
   #arms div { --edge: #b0e6f7a6; overflow: visible; }
@@ -80,7 +80,7 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #arms div:nth-child(3) { right: 154px; bottom: 81px; }
   #arms div:nth-child(4) { right: 96px; bottom: 119px; }
   #arms div:nth-child(5) { right: 29px; bottom: 136px; }
-  #arms div:nth-child(6) { right: 193px; bottom: 140px; width: 60px; height: 60px; color: #ffe7a9; --edge: #ffca62; background: linear-gradient(145deg,#5d3e23db,#1e1921db); box-shadow: inset 0 0 0 1px #fed77b9e, 0 1px 8px #27160255; }
+  #arms div:nth-child(6) { right: 0; bottom: 71px; width: 56px; height: 56px; color: #ffe6a6; --edge: #ffba52; background: linear-gradient(145deg,#804425ed,#301d1aec); box-shadow: inset 0 0 0 1px #fed77b9e, 0 1px 8px #27160255; }
   #arms div:nth-child(6).hot { background: linear-gradient(135deg,#fff0ac,#ffae48); color: #43200d; box-shadow: 0 0 16px #ffab48a8; }
   #arms div i { inset: 0; border-radius: inherit; height: auto; background: conic-gradient(var(--edge) var(--arc,0deg),transparent 0); -webkit-mask: radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px)); mask: radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px)); }
   #arms .charging i { --edge: #ffe298; inset: -3px; }
@@ -89,8 +89,8 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #hud #arms .down, #hud #arms .full, #hud #next.down { background: #116b89ed; box-shadow: 0 0 12px #65eaff77, inset 0 0 0 2px #aefaff; }
   #hud #arms .full { box-shadow: 0 0 18px #ffc666b0, inset 0 0 0 2px #fff2b7; }
   #tb div {
-    transform: scale(var(--k)); transform-origin: 100% 100%; width: 60px; height: 60px;
-    right: calc(var(--r) + 209px * var(--k)); bottom: calc(var(--b) + 9px * var(--k));
+    transform: scale(var(--k)); transform-origin: 100% 100%; width: 56px; height: 56px;
+    right: var(--r); bottom: calc(var(--b) + 3px * var(--k));
     color: #361802; text-shadow: 0 1px 0 #fff3cb7a; font-size: 13px; font-weight: 800;
     background: linear-gradient(155deg, #ffe48a 2%, #ffb63a 40%, #ff7820 88%);
     box-shadow: 0 2px 7px #210d04aa, 0 0 13px #ff882868, inset 0 0 0 2px #fff1bf, inset 0 -4px 0 #c4471266;
@@ -106,26 +106,18 @@ button { font: 700 22px/1 var(--serif); letter-spacing: .2em; padding: 18px 44px
   #stick.on { background: #07334f99; }
   #stick.fast { color: #ffcb73; box-shadow: inset 0 0 0 2px currentColor, 0 0 12px #ffb36b7a; }
   #stick.fast i { background: #ffcb73; }
-  /* 两个弧区随摇杆一起移动。上下镜像，文字保持正向，内侧不占用摇杆触区。 */
-  #stick .rim { position:absolute; left:50%; top:50%; transform:scale(var(--k)); transform-origin:0 0; }
-  #stick .pitch {
-    position:absolute; left:32px; top:0; width:74px; height:78px; color:#e4fcff;
-    --sector:polygon(29% 1%,100% 1%,97% 31%,88% 56%,74% 81%,53% 100%,43% 100%,1% 53%,16% 36%,25% 20%);
-    -webkit-clip-path:var(--sector); clip-path:var(--sector);
+  /* 整圈均可定向。蓝色刻度只反馈升降幅度，不占触点。 */
+  #stick.armed::before { inset: -6%; border: 2px solid #72efff; box-shadow: 0 0 10px #4fdfffa0; }
+  #stick .lift-gauge {
+    position: absolute; top: 50%; left: 142%; width: 27px; height: 90px;
+    transform: translate(-50%,-50%) scale(var(--k)); border-radius: 16px;
+    display: none; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: 7px 0; box-sizing: border-box; pointer-events: none; color: #c7faff; font: 700 12px/1 var(--sans);
+    background: #092738d6; box-shadow: inset 0 0 0 1px #82eeffb0, 0 1px 6px #00172459;
   }
-  #stick .pitch:first-child { transform:scaleY(-1); transform-origin:50% 0; }
-  #hud #stick .pitch .wedge {
-    width:100%; height:100%; fill:#0b2236d9; stroke:#a3ebffc9; stroke-width:1.5; filter:none;
-  }
-  #stick .pitch span {
-    position:absolute; left:26px; top:12px; width:28px; height:38px;
-    display:flex; flex-direction:column-reverse; justify-content:center; align-items:center;
-    font:700 13px/1.1 var(--sans); text-shadow:0 1px 3px #000;
-  }
-  #hud #stick .pitch span svg { width:22px; height:20px; stroke-width:2.2; color:#82eaff; }
-  #stick .pitch:first-child span { transform:scaleY(-1); flex-direction:column; }
-  #hud #stick .pitch.down .wedge { fill:#68e4ff; stroke:#edffff; stroke-width:3; }
-  #hud #stick .pitch.down span, #hud #stick .pitch.down span svg { color:#03243d; text-shadow:none; filter:none; }
+  #stick.armed .lift-gauge { display: flex; }
+  #stick .lift-gauge::before { content: ""; position: absolute; top: 24px; height: 42px; width: 2px; background: #c7ffff77; }
+  #stick .lift-gauge b { width: 15px; height: 4px; border-radius: 4px; background: #85f5ff; box-shadow: 0 0 6px #50eaff; }
   /* 地图和飞行数据靠左，中央留给准星与任务。 */
   #place { left: calc(var(--l) + 74px); top: 11px; }
   #place b { font-size: 17px; } #place span, #track span { display: none; }

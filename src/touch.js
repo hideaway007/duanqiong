@@ -11,18 +11,10 @@ const paths = {
   ult: 'M12 2l3 7 7-2-4 10-6 5-6-5L2 7l7 2zM12 10l3 4-3 4-3-4z',
   dash: 'M2 7h7l3 5-8 6m8-13h5l5 7-10 7h-2l6-7z',
   up: 'M4 12l8-6 8 6M5 18l7-5 7 5',
-  down: 'M4 12l8 6 8-6M5 6l7 5 7-5',
   next: 'M5 8a8 8 0 0 1 14 0l2 3m0-6v6h-6m4 5a8 8 0 0 1-14 0l-2-3m0 6v-6h6',
 };
 export const icon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
 const aimKeys = new Set(['M0', 'M2', 'KeyQ', 'KeyE']);
-const altitude = (key, arrow, text) => `
-  <div class="pitch" data-k="${key}" aria-label="${text === '升' ? '上升' : '下降'}">
-    <svg class="wedge" viewBox="0 0 74 78" aria-hidden="true">
-      <path d="M26 3H66Q72 3 72 9A104 104 0 0 1 41 74Q37 78 33 74L6 46Q1 41 6 36A54 54 0 0 0 21 8Q22 3 26 3Z" />
-    </svg>
-    <span>${icon(arrow)}${text}</span>
-  </div>`;
 function center(el) {
   const r = el.getBoundingClientRect();
   return view.at({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
@@ -33,15 +25,15 @@ export class Touch {
     this.g = game; this.I = game.input; this.F = new Map(); this.n = new Map(); this.late = new Set();
     $('#hud').insertAdjacentHTML('beforeend', `
       <div id="stick">${icon('up')}<i></i>
-        <div class="rim">${altitude('Space','up','升')}${altitude('KeyC','down','降')}</div>
+        <div class="lift-gauge" aria-hidden="true"><span>升</span><b></b><span>降</span></div>
       </div>
       <div id="tb"><div data-k="TouchDash" aria-label="急闪">${icon('dash')}急闪</div></div>
       <div id="next" data-k="Tab" aria-label="切换目标">${icon('next')}换目标</div>
       <div id="halt" data-a="halt" aria-label="暂停"><i></i><i></i></div>`);
     $('#track').hidden = true;
     this.stick = $('#stick'); this.knob = $('#stick i'); this.dash = $('[data-k="TouchDash"]');
-    this.up = $('[data-k="Space"]'); this.downKey = $('[data-k="KeyC"]');
-    $('#title .go').insertAdjacentHTML('afterend', '<p class="pilot">左杆前推加速，滑入外圈升降　·　右手滑动瞄准，按住连射</p>');
+    this.meter = $('#stick .lift-gauge b');
+    $('#title .go').insertAdjacentHTML('afterend', '<p class="pilot">前推加速　·　外圈停稳，蓝色刻度亮起后上下滑动升降</p>');
     const b = document.createElement('button'); b.id = 'fix'; b.className = 'ghost'; b.textContent = '重建城市';
     b.onclick = () => { game.rebuild(); game.start(); }; $('#pause .go').append(b);
     const on = (t, f) => addEventListener(t, f, { passive: false });
@@ -65,6 +57,23 @@ export class Touch {
   after() {
     for (const k of this.late) this.I.release(k);
     this.late.clear();
+    const f = this.finger, stick = this.I.stick;
+    if (f && stick) {
+      this.arm(f);
+      // 只在横向机动且已稳定锁定大型目标时微调高度。松手、手动升降和加速均优先。
+      const g = this.g, target = g.combat.trk, p = g.player;
+      if (!f.manual) {
+        stick.lift = undefined;
+        if (g.run.hot && target?.o.parts && target.age > 0.4 && !f.fast && !p.grounded &&
+            !p.dive && !p.sub && !p.locked && Math.hypot(stick.x, stick.y) > 0.35) {
+          const gap = target.p.y - (p.pos.y + 11);
+          const clearance = p.pos.y - Math.max(0, p.floor || 0);
+          if (Math.abs(gap) > 24 && (gap > 0 || clearance > 32)) {
+            stick.lift = Math.sign(gap) * Math.min(0.16, (Math.abs(gap) - 24) / 225);
+          }
+        }
+      }
+    }
     this.dash.classList.toggle('cool', this.g.run.on && this.g.run.dashCd > 0);
   }
   reset() {
@@ -90,14 +99,13 @@ export class Touch {
     const f = { x, y }; this.F.set(e.pointerId, f);
     if (el) {
       this.key(f, el);
-      if (el === this.up || el === this.downKey) f.mid = (center(this.up)[1] + center(this.downKey)[1]) / 2;
       f.aim = aimKeys.has(f.k);
       if (f.aim) this.g.combat.skT = 0;
       return;
     }
     if (x >= view.w * 0.42) { f.aim = true; return; }
     if ([...this.F.values()].some((q) => q.stick)) return;
-    f.stick = true;
+    f.stick = true; this.finger = f;
     const s = this.stick, [cx, cy] = center(s), r = f.r = s.offsetWidth / 2;
     f.bx = Math.max(r, Math.min(x, view.w * 0.42 - r));
     f.by = Math.min(view.h - r * 1.56, Math.max(r * 1.56, y));
@@ -107,28 +115,40 @@ export class Touch {
   move(e) {
     const f = this.F.get(e.pointerId); if (!f || this.g.mode !== 'play') return;
     const [x, y] = view.at(e);
-    if (f.stick) this.steer(f, x, y);
-    else if (f.mid !== undefined) this.key(f, y < f.mid - 4 ? this.up : y > f.mid + 4 ? this.downKey : null);
+    if (f.stick) { f.moved = true; this.steer(f, x, y); }
     else if (f.aim) {
       this.I.dx += (x - f.x) * 2.6; this.I.dy += (y - f.y) * 2.6;
     }
     f.x = x; f.y = y;
   }
+  // 首次推杆只控制移动和加速。任意方位的外圈停稳后，才以当前触点为升降零位。
+  arm(f) {
+    if (!f.edge || f.anchor || performance.now() - f.edge.time < 150) return;
+    f.anchor = { x: f.x, y: f.y };
+    this.stick.classList.add('armed');
+  }
   steer(f, x, y) {
     const dx = x - f.bx, dy = y - f.by, l = Math.hypot(dx, dy), r = f.r;
-    // 进入右侧弧区后沿用原方向和加速，回到内圈再接管方向。正右留出平移通道。
-    // 只在拖动中进入，避免靠屏幕边沿落指时因圆心受限而误触。
-    if (f.rim && (l < r * 0.99 || dx < Math.abs(dy) * 0.68)) {
-      this.key(f, null);
-      f.rim = false;
+    this.arm(f);
+    if (f.anchor) {
+      const side = Math.abs(x - f.anchor.x), delta = (f.anchor.y - y) / r;
+      if (l > 0.28 * r && side < 0.43 * r && this.I.stick) {
+        // 保持原移动向量和原加速状态。零位附近留死区，小幅拖动可以精调。
+        const v = Math.min(1, Math.max(0, (Math.abs(delta) - 0.13) / 0.46));
+        const lift = Math.sign(delta) * v * (0.5 + 0.5 * v);
+        if (v > 0) f.manual = true;
+        if (f.manual) this.I.stick.lift = lift;
+        this.meter.style.transform = 'translateY(' + (-lift * 19) + 'px)';
+        return;
+      }
+      // 回中或横划解除定向，立刻恢复普通转向。
+      f.anchor = f.edge = null;
+      this.stick.classList.remove('armed');
+      this.meter.style.transform = '';
     }
-    if (!f.rim && (x !== f.x || y !== f.y) && l >= 1.21 * r && l <= 2.15 * r &&
-        dx > Math.abs(dy) && Math.abs(dy) > 0.25 * r) {
-      f.rim = true;
-    }
-    if (f.rim) {
-      this.key(f, dy < -0.15 * r ? this.up : dy > 0.15 * r ? this.downKey : null);
-      return;
+    if (l < r * 0.9 || !f.moved) f.edge = null;
+    else if (!f.edge || Math.hypot(x - f.edge.x, y - f.edge.y) > r * 0.12) {
+      f.edge = { x, y, time: performance.now() };
     }
     const m = l ? Math.min(1, Math.max(0, (l / r - 0.11) / 0.65)) / l : 0;
     const c = l > r ? r / l : 1, fast = -dy > Math.abs(dx) * 0.68 && l > r * (f.fast ? 0.62 : 0.82);
@@ -145,7 +165,8 @@ export class Touch {
     if (f.stick) {
       if (f.fast) this.drop('ShiftLeft');
       this.I.stick = null; this.stick.style.transform = this.knob.style.transform = '';
-      this.stick.classList.remove('on', 'fast');
+      this.finger = null; this.meter.style.transform = '';
+      this.stick.classList.remove('on', 'fast', 'armed');
     }
   }
 }

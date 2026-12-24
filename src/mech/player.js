@@ -44,10 +44,11 @@ export class Player {
   update(dt, inp, rig) {
     const a = this.action, free = !a || a.move !== undefined ? 1 : 0, mk = a ? (a.move ?? 0) : 1;
     // ---- 输入 → 期望速度 ----
+    const lift = inp?.stick?.lift; // 连续触控量；未接管时保留原本的键鼠与镜头俯仰
     let ix = 0, iz = 0, iy = 0, boost = false;
     if (inp) {
       ix = (inp.held('KeyA') ? 1 : 0) - (inp.held('KeyD') ? 1 : 0); iz = (inp.held('KeyW') ? 1 : 0) - (inp.held('KeyS') ? 1 : 0); if (inp.stick) { ix -= inp.stick.x; iz -= inp.stick.y; }
-      iy = (inp.held('Space') ? 1 : 0) - (inp.held('KeyC') ? 1 : 0); boost = inp.held('ShiftLeft') || inp.held('ShiftRight');
+      iy = lift ?? ((inp.held('Space') ? 1 : 0) - (inp.held('KeyC') ? 1 : 0)); boost = inp.held('ShiftLeft') || inp.held('ShiftRight');
     }
     const cy = rig.yaw; _f.set(Math.sin(cy), 0, Math.cos(cy)); _r.set(Math.cos(cy), 0, -Math.sin(cy)); // _r 指向机体左侧
     const mv = _v.set(0, 0, 0).addScaledVector(_f, iz).addScaledVector(_r, ix); if (mv.lengthSq() > 1) mv.normalize();
@@ -64,7 +65,7 @@ export class Player {
       if (want && (!this.boosting || dash)) {
         this.boosting = true; this.dashT = FLY.dashTime;
         const d = this.dashDir = new THREE.Vector3();
-        if (moving || iy) { d.copy(mv); if (iz > 0 && !this.grounded) d.y = Math.sin(rig.pitch) * iz; d.y += iy * 0.9; d.normalize(); } else rig.forward(d);
+        if (moving || iy) { d.copy(mv); if (lift == null && iz > 0 && !this.grounded) d.y = Math.sin(rig.pitch) * iz; d.y += iy * 0.9; d.normalize(); } else rig.forward(d);
         if (this.grounded && d.y < 0.1) d.y = 0;
         this.vel.addScaledVector(d, FLY.dash * 0.55); rig.fovKick += 13; rig.shake(0.22); this.dashFx(d); if (this.def.fold && this.jetK < 0.4) this.twirl = 1; this.glt = 1;
       }
@@ -74,16 +75,16 @@ export class Player {
       this.dashT = Math.max(0, this.dashT - dt);
       const tgt = _w.set(0, 0, 0); let acc;
       if (this.boosting) {
-        if (moving) { tgt.copy(mv); if (iz > 0 && (!this.grounded || rig.pitch > 0.12)) { const c = Math.cos(rig.pitch); tgt.multiplyScalar(c); tgt.y = Math.sin(rig.pitch); } }
+        if (moving) { tgt.copy(mv); if (lift == null && iz > 0 && (!this.grounded || rig.pitch > 0.12)) { const c = Math.cos(rig.pitch); tgt.multiplyScalar(c); tgt.y = Math.sin(rig.pitch); } }
         else if (!iy) rig.forward(tgt);
         tgt.y += iy * 0.75; if (this.grounded && tgt.y < 0.12) tgt.y = 0; tgt.normalize().multiplyScalar(this.dashT > 0 ? FLY.dash : this.cruise); acc = this.dashT > 0 ? 4200 : FLY.boostAccel;
       } else if (this.grounded) { tgt.copy(mv).multiplyScalar(FLY.walk * mk); acc = FLY.walkAccel; }
-      else { tgt.copy(mv).multiplyScalar(FLY.air * mk); tgt.y = (iy > 0 ? FLY.rise : iy < 0 ? -FLY.sink : 0) * mk; acc = moving || iy ? FLY.airAccel : 105 + this.vel.length() * 1.1; }
+      else { tgt.copy(mv).multiplyScalar(FLY.air * mk); tgt.y = iy * (iy > 0 ? FLY.rise : FLY.sink) * mk; acc = moving || iy ? FLY.airAccel : 105 + this.vel.length() * 1.1; }
       if (this.sub) { tgt.multiplyScalar(this.breach ? 1.9 : 0.72); acc *= this.breach ? 2.6 : 0.8; }
       if (a?.drag !== undefined) acc = a.drag;
       if (!(a && a.ownVel)) { _v.subVectors(tgt, this.vel); const l = _v.length(), st = acc * dt; if (l > st) _v.multiplyScalar(st / l); this.vel.add(_v); }
       // ---- 起跳：先下蹲蓄力，再弹起 ----
-      if (this.grounded && inp && !a && inp.take('Space', 0.12)) this.jumpT = 0.11;
+      if (this.grounded && inp && !a && (inp.take('Space', 0.12) || (lift > 0.1 && !(this.jumpT > 0)))) this.jumpT = 0.11;
       if (this.jumpT > 0) {
         this.jumpT -= dt;
         if (this.jumpT <= 0) { this.grounded = false; this.vel.y = FLY.jump * 1.75; this.airT = 0; this.fx.ring(this.pos, 11, 14, 3.2); this.fx.warp.shock(this.pos, 4, 38, 0.4, 0.02); this.audio?.play('jump', this.pos); rig.shake(0.18); }
